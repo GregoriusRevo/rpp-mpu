@@ -1,0 +1,1928 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProPlan MPU - Perencana Produksi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Library untuk membaca dan menulis file Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Library untuk Grafik -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-main: #0d1117;
+            --bg-card: #161b22;
+            --bg-header: #1f242c;
+            --bg-hover: #2a3038;
+            --text-primary: #c9d1d9;
+            --text-secondary: #8b949e;
+            --text-white: #ffffff;
+            --border-color: #30363d;
+            --accent-blue: #58a6ff;
+            --accent-blue-hover: #388bfd;
+            --input-bg: #0d1117;
+            --btn-secondary-bg: #30363d;
+            --btn-secondary-hover-bg: #484f58;
+        }
+
+        body.light-mode {
+            --bg-main: #e6f7ff;
+            --bg-card: #ffffff;
+            --bg-header: #f0faff;
+            --bg-hover: #d9f2ff;
+            --text-primary: #023047;
+            --text-secondary: #586069;
+            --text-white: #023047;
+            --border-color: #bde0fe;
+            --accent-blue: #2196f3;
+            --accent-blue-hover: #1976d2;
+            --input-bg: #ffffff;
+            --btn-secondary-bg: #e6f7ff;
+            --btn-secondary-hover-bg: #d9f2ff;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .sidebar {
+            background-color: var(--bg-card);
+            border-right: 1px solid var(--border-color);
+        }
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+        }
+        .dashboard-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(2, 48, 71, 0.1);
+        }
+        .table-header {
+            background-color: var(--bg-header);
+        }
+        .table-row:hover {
+            background-color: var(--bg-hover);
+        }
+        .btn-primary { background-color: #238636; color: white; transition: background-color 0.3s; }
+        .btn-primary:hover { background-color: #2ea043; }
+        .btn-secondary { background-color: var(--btn-secondary-bg); color: var(--text-primary); transition: background-color 0.3s, color 0.3s; }
+        .btn-secondary:hover { background-color: var(--btn-secondary-hover-bg); }
+        .btn-danger { background-color: #da3633; color: white; transition: background-color 0.3s; }
+        .btn-danger:hover { background-color: #f85149; }
+        .btn-info { background-color: #1f6feb; color: white; transition: background-color 0.3s; }
+        .btn-info:hover { background-color: #388bfd; }
+        
+        .modal-backdrop { background-color: rgba(0, 0, 0, 0.7); }
+        .modal-content {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+        }
+        input, select {
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            border-radius: 6px;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.3);
+        }
+        body.light-mode input:focus, body.light-mode select:focus {
+             box-shadow: 0 0 0 3px rgba(33, 150, 243, 0.3);
+        }
+        body.light-mode input[type="date"]::-webkit-calendar-picker-indicator { filter: none; }
+        body:not(.light-mode) input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); }
+        
+        .status-badge { display: inline-block; padding: 0.25em 0.6em; font-size: 75%; font-weight: 700; line-height: 1; text-align: center; white-space: nowrap; vertical-align: baseline; border-radius: 0.375rem; }
+        .status-aktif { color: #fff; background-color: #238636; }
+        .status-tidak-aktif { color: #fff; background-color: #da3633; }
+        
+        .calendar-event { font-size: 0.7rem; padding: 2px 4px; border-radius: 4px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: white; }
+        .calendar-today { background-color: var(--bg-hover); border-radius: 50%; }
+        .dragging { opacity: 0.5; background: #484f58; }
+        .drag-over { border-top: 2px solid var(--accent-blue); }
+        .holiday-tag { background-color: #484f58; padding: 4px 8px; border-radius: 16px; display: inline-flex; align-items: center; font-size: 0.8rem; }
+        
+        .status-completed td:first-child { background-color: rgba(35, 134, 54, 0.2); border-left: 4px solid #238636; }
+        .status-incomplete td:first-child { background-color: rgba(218, 54, 51, 0.15); border-left: 4px solid #da3633; }
+        .calendar-event-completed { text-decoration: line-through; background-color: #1c5d2e !important; display: flex; align-items: center; justify-content: space-between; }
+        .checklist-icon { width: 0.7rem; height: 0.7rem; flex-shrink: 0; margin-left: 4px; }
+        
+        .progress-bar { background-color: var(--border-color); border-radius: 9999px; overflow: hidden; }
+        .progress-bar-inner { background-color: #238636; height: 100%; border-radius: 9999px; transition: width 0.5s ease-in-out; }
+        
+        #rencana-table-header-row th { cursor: grab; }
+        #rencana-table-header-row th.dragging { background-color: var(--accent-blue-hover); }
+
+        h1, h2, h3, h4, h5, #page-title, .font-medium { color: var(--text-white); }
+        p, label, span, td, th { color: var(--text-primary); }
+        .text-gray-400 { color: var(--text-secondary); }
+        .text-blue-400 { color: var(--accent-blue); }
+        .text-purple-400 { color: #c792ea; }
+        .text-green-400 { color: #c3e88d; }
+        .text-yellow-400 { color: #ffcb6b; }
+        .text-red-400 { color: #f07178; }
+
+    </style>
+</head>
+<body class="h-screen overflow-hidden">
+
+    <!-- Auth Container -->
+    <div id="auth-container" class="flex items-center justify-center h-full">
+        <div class="w-full max-w-md">
+            <!-- Login View -->
+            <div id="login-view">
+                <div class="card p-8">
+                    <div class="text-center mb-6">
+                        <div class="inline-flex items-center justify-center bg-blue-600 p-3 rounded-lg mb-4">
+                            <i data-lucide="factory" class="text-white h-8 w-8"></i>
+                        </div>
+                        <h1 class="text-3xl font-bold">ProPlan MPU</h1>
+                        <p>Silakan masuk untuk melanjutkan</p>
+                    </div>
+                    <form id="login-form">
+                        <div class="mb-4">
+                            <label for="username">Username</label>
+                            <input type="text" id="username" class="w-full p-2 mt-1" required>
+                        </div>
+                        <div class="mb-6">
+                            <label for="password">Password</label>
+                            <input type="password" id="password" class="w-full p-2 mt-1" required>
+                        </div>
+                        <button type="submit" class="btn-primary w-full py-2.5 rounded-lg">Masuk</button>
+                    </form>
+                    <div class="text-center mt-6">
+                        <a href="#" id="show-create-account" class="text-blue-400 hover:underline text-sm">Buat Akun Baru</a>
+                        <span class="text-gray-500 mx-2">|</span>
+                        <a href="#" id="show-delete-account" class="text-red-400 hover:underline text-sm">Hapus Akun</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Create Account View -->
+            <div id="create-account-view" class="hidden">
+                 <div class="card p-8">
+                    <h2 class="text-2xl font-bold text-center mb-6">Buat Akun Baru</h2>
+                    <form id="create-account-form">
+                        <div class="mb-4">
+                            <label for="new-username">Username Baru</label>
+                            <input type="text" id="new-username" class="w-full p-2 mt-1" required>
+                        </div>
+                        <div class="mb-6">
+                            <label for="new-password">Password Baru</label>
+                            <input type="password" id="new-password" class="w-full p-2 mt-1" required>
+                        </div>
+                        <button type="submit" class="btn-primary w-full py-2.5 rounded-lg">Daftar</button>
+                    </form>
+                    <div class="text-center mt-6">
+                        <a href="#" id="back-to-login-1" class="text-blue-400 hover:underline text-sm">Kembali ke Halaman Masuk</a>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Delete Account View -->
+            <div id="delete-account-view" class="hidden">
+                 <div class="card p-8">
+                    <h2 class="text-2xl font-bold text-center mb-6">Hapus Akun</h2>
+                    <form id="delete-account-form">
+                        <div class="mb-6">
+                            <label for="delete-username">Username yang akan dihapus</label>
+                            <input type="text" id="delete-username" class="w-full p-2 mt-1" required>
+                        </div>
+                        <button type="submit" class="btn-danger w-full py-2.5 rounded-lg">Hapus Akun</button>
+                    </form>
+                    <div class="text-center mt-6">
+                        <a href="#" id="back-to-login-2" class="text-blue-400 hover:underline text-sm">Kembali ke Halaman Masuk</a>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+
+    <!-- Main App Container -->
+    <div id="app-container" class="h-full hidden">
+        <!-- Sidebar -->
+        <aside class="sidebar fixed top-0 left-0 h-full w-20 hover:w-64 z-20 transition-all duration-300 ease-in-out group p-6 flex flex-col justify-between overflow-hidden">
+            <div>
+                <div class="flex items-center gap-3 mb-10">
+                    <div class="bg-blue-600 p-2 rounded-lg flex-shrink-0">
+                        <i data-lucide="factory" class="text-white"></i>
+                    </div>
+                    <h1 class="text-xl font-bold whitespace-nowrap hidden group-hover:inline">ProPlan MPU</h1>
+                </div>
+                <nav class="flex flex-col gap-3">
+                    <a href="#" id="nav-dashboard" class="nav-item flex items-center gap-3 p-3 rounded-lg bg-gray-700 text-white font-semibold">
+                        <i data-lucide="layout-dashboard" class="flex-shrink-0"></i> <span class="whitespace-nowrap hidden group-hover:inline">Dashboard</span>
+                    </a>
+                    <a href="#" id="nav-rencana" class="nav-item flex items-center gap-3 p-3 rounded-lg hover:bg-gray-700">
+                         <i data-lucide="calendar-check" class="flex-shrink-0"></i> <span class="whitespace-nowrap hidden group-hover:inline">Rencana Produksi</span>
+                    </a>
+                    <!-- New Database Menu -->
+                    <div>
+                        <button id="nav-database" class="nav-item w-full flex items-center justify-between gap-3 p-3 rounded-lg hover:bg-gray-700">
+                            <div class="flex items-center gap-3">
+                                <i data-lucide="database" class="flex-shrink-0"></i>
+                                <span class="whitespace-nowrap hidden group-hover:inline">Manajemen Database</span>
+                            </div>
+                            <i data-lucide="chevron-down" id="nav-database-chevron" class="flex-shrink-0 hidden group-hover:inline transition-transform"></i>
+                        </button>
+                        <div id="submenu-database" class="pl-6 pt-2 space-y-1 hidden">
+                            <a href="#" id="nav-produk" class="nav-item flex items-center gap-3 p-2.5 rounded-lg hover:bg-gray-700 text-sm">
+                                <i data-lucide="package" class="flex-shrink-0 w-4 h-4"></i> <span class="whitespace-nowrap hidden group-hover:inline">Produk</span>
+                            </a>
+                            <a href="#" id="nav-bahan" class="nav-item flex items-center gap-3 p-2.5 rounded-lg hover:bg-gray-700 text-sm">
+                                <i data-lucide="flask-conical" class="flex-shrink-0 w-4 h-4"></i> <span class="whitespace-nowrap hidden group-hover:inline">Bahan Baku</span>
+                            </a>
+                            <a href="#" id="nav-plastik" class="nav-item flex items-center gap-3 p-2.5 rounded-lg hover:bg-gray-700 text-sm">
+                                <i data-lucide="layers" class="flex-shrink-0 w-4 h-4"></i> <span class="whitespace-nowrap hidden group-hover:inline">Plastik</span>
+                            </a>
+                            <a href="#" id="nav-dus" class="nav-item flex items-center gap-3 p-2.5 rounded-lg hover:bg-gray-700 text-sm">
+                                <i data-lucide="archive" class="flex-shrink-0 w-4 h-4"></i> <span class="whitespace-nowrap hidden group-hover:inline">Dus</span>
+                            </a>
+                            <a href="#" id="nav-mesin" class="nav-item flex items-center gap-3 p-2.5 rounded-lg hover:bg-gray-700 text-sm">
+                                <i data-lucide="cpu" class="flex-shrink-0 w-4 h-4"></i> <span class="whitespace-nowrap hidden group-hover:inline">Mesin</span>
+                            </a>
+                        </div>
+                    </div>
+                </nav>
+            </div>
+            <div>
+                <button id="theme-toggle" class="w-full btn-secondary flex items-center justify-center gap-2 p-2 rounded-lg mb-2">
+                    <i data-lucide="sun" class="w-4 h-4 flex-shrink-0"></i>
+                    <i data-lucide="moon" class="w-4 h-4 flex-shrink-0 hidden"></i>
+                    <span class="whitespace-nowrap hidden group-hover:inline">Ganti Tema</span>
+                </button>
+                <button id="logout-btn" class="w-full btn-secondary flex items-center justify-center gap-2 p-2 rounded-lg mb-4">
+                    <i data-lucide="log-out" class="w-4 h-4 flex-shrink-0"></i> <span class="whitespace-nowrap hidden group-hover:inline">Keluar</span>
+                </button>
+                <div class="text-xs text-gray-500 hidden group-hover:block whitespace-nowrap">
+                    &copy; 2024 ProPlan MPU
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 p-8 overflow-y-auto ml-20">
+            <!-- Header -->
+            <header class="flex justify-between items-center mb-8">
+                <h2 id="page-title" class="text-3xl font-bold">Dashboard</h2>
+                <div id="clock-container" class="card px-4 py-2 text-lg text-center">
+                    <div id="date" class="font-semibold"></div>
+                    <div id="time" class="font-bold" style="color: var(--accent-blue)"></div>
+                </div>
+            </header>
+
+            <!-- Dashboard View -->
+            <div id="view-dashboard">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+                    <div id="dashboard-card-produk" class="card dashboard-card p-6"><h3 class="text-lg font-semibold mb-2">Total Produk</h3><p id="total-produk" class="text-4xl font-bold text-blue-400">0</p></div>
+                    <div id="dashboard-card-bahan" class="card dashboard-card p-6"><h3 class="text-lg font-semibold mb-2">Total Bahan Baku</h3><p id="total-bahan" class="text-4xl font-bold text-purple-400">0</p></div>
+                    <div id="dashboard-card-plastik" class="card dashboard-card p-6"><h3 class="text-lg font-semibold mb-2">Total Jenis Plastik</h3><p id="total-plastik" class="text-4xl font-bold text-green-400">0</p></div>
+                    <div id="dashboard-card-dus" class="card dashboard-card p-6"><h3 class="text-lg font-semibold mb-2">Total Jenis Dus</h3><p id="total-dus" class="text-4xl font-bold text-yellow-400">0</p></div>
+                    <div id="dashboard-card-mesin" class="card dashboard-card p-6"><h3 class="text-lg font-semibold mb-2">Total Mesin</h3><p id="total-mesin" class="text-4xl font-bold text-red-400">0</p></div>
+                </div>
+                
+                <div id="calendar-container" class="card mt-8 p-6">
+                    <!-- Calendar will be rendered here -->
+                </div>
+
+                <!-- New Visualization Sections -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mt-8">
+                    <div class="lg:col-span-2">
+                        <div class="card p-6 h-full">
+                            <h3 class="text-xl font-semibold mb-4">Beban Kerja Mesin (Bulan Ini)</h3>
+                            <canvas id="machine-workload-chart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card p-6 h-full">
+                            <h3 class="text-xl font-semibold mb-4">Progres Produksi Hari Ini</h3>
+                            <div id="ongoing-production-panel" class="space-y-4"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rencana Produksi View -->
+            <div id="view-rencana" class="hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-semibold">Jadwal Produksi</h3>
+                    <div class="flex gap-2">
+                         <button id="btn-download-rencana" class="btn-info flex items-center gap-2 px-4 py-2 rounded-lg">
+                            <i data-lucide="file-down" class="w-5 h-5"></i> Unduh Jadwal
+                        </button>
+                        <button id="btn-open-rencana-modal" class="btn-primary flex items-center gap-2 px-4 py-2 rounded-lg">
+                            <i data-lucide="plus-circle" class="w-5 h-5"></i> Buat Rencana Baru
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Recap Section -->
+                <div class="card p-6 mb-8">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-xl font-semibold">Rekapitulasi</h3>
+                         <button id="btn-download-rekap" class="btn-info hidden flex items-center gap-2 px-4 py-2 rounded-lg">
+                            <i data-lucide="file-down" class="w-5 h-5"></i> Unduh Rekap
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                        <div>
+                            <label for="recap-start-date">Dari Tanggal</label>
+                            <input type="date" id="recap-start-date" class="w-full p-2 mt-1">
+                        </div>
+                        <div>
+                            <label for="recap-end-date">Sampai Tanggal</label>
+                            <input type="date" id="recap-end-date" class="w-full p-2 mt-1">
+                        </div>
+                        <button id="btn-calculate-recap" class="btn-info h-10 flex items-center justify-center gap-2 px-6 rounded-lg"><i data-lucide="bar-chart-2" class="w-5 h-5"></i> Hitung Rekapitulasi</button>
+                    </div>
+                    <div id="recap-results" class="hidden mt-6 pt-6 border-t border-[var(--border-color)]">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <div>
+                                <h4 class="text-lg font-semibold text-center text-blue-400 mb-3">Rencana Kebutuhan</h4>
+                                <div class="space-y-6">
+                                    <div>
+                                        <h5 class="font-semibold">Dus</h5>
+                                        <div id="recap-dus-breakdown" class="space-y-2 text-sm"></div>
+                                    </div>
+                                    <div>
+                                        <h5 class="font-semibold">Plastik</h5>
+                                        <div id="recap-plastik-breakdown" class="space-y-2 text-sm"></div>
+                                    </div>
+                                     <div>
+                                        <h5 class="font-semibold">Bahan Baku (Kg)</h5>
+                                        <div id="recap-bahan-breakdown" class="space-y-2 text-sm"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <h4 class="text-lg font-semibold text-center text-green-400 mb-3">Realisasi Penggunaan</h4>
+                                 <div class="space-y-6">
+                                    <div>
+                                        <h5 class="font-semibold">Dus (Total: <span id="recap-total-realisasi">0</span>)</h5>
+                                        <div id="recap-dus-breakdown-realisasi" class="space-y-2 text-sm"></div>
+                                    </div>
+                                    <div>
+                                        <h5 class="font-semibold">Plastik</h5>
+                                        <div id="recap-plastik-breakdown-realisasi" class="space-y-2 text-sm"></div>
+                                    </div>
+                                    <div>
+                                        <h5 class="font-semibold">Bahan Baku (Kg)</h5>
+                                        <div id="recap-bahan-breakdown-realisasi" class="space-y-2 text-sm"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                         <div class="mt-8 pt-6 border-t border-[var(--border-color)]">
+                            <h4 class="text-lg font-semibold text-center mb-4">Grafik Perbandingan Rencana vs Realisasi</h4>
+                            <canvas id="recap-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left whitespace-nowrap">
+                            <thead class="table-header">
+                                <tr id="rencana-table-header-row">
+                                    <!-- Dynamic Header generated by JS -->
+                                </tr>
+                            </thead>
+                            <tbody id="rencana-table-body" data-type="rencana"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Produk View -->
+            <div id="view-produk" class="hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-semibold">Database Produk</h3>
+                    <div class="flex gap-2">
+                        <button id="btn-download-produk" class="btn-secondary flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="file-down" class="w-5 h-5"></i> Unduh Excel</button>
+                        <button id="btn-import-produk" class="btn-info flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="file-up" class="w-5 h-5"></i> Impor Excel</button>
+                        <button id="btn-add-produk" class="btn-primary flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="plus-circle" class="w-5 h-5"></i> Tambah Produk</button>
+                        <input type="file" id="import-produk-file" class="hidden" accept=".xlsx, .xls">
+                    </div>
+                </div>
+                <div class="card overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="table-header"><tr><th class="p-4 w-12"></th><th class="p-4">Nama Barang</th><th class="p-4">Gramasi</th><th class="p-4">Pcs/Dus</th><th class="p-4">Lonjor/Dus</th><th class="p-4">Plastik</th><th class="p-4">Dus</th><th class="p-4">Komposisi Bahan</th><th class="p-4">Status</th><th class="p-4">Aksi</th></tr></thead><tbody id="produk-table-body" data-type="produk"></tbody></table></div></div>
+            </div>
+            
+            <!-- Bahan View -->
+            <div id="view-bahan" class="hidden">
+                <div class="card p-6 mb-8">
+                     <h3 class="text-xl font-semibold mb-4">Grafik Komposisi Penggunaan Bahan Baku</h3>
+                     <canvas id="material-usage-chart"></canvas>
+                </div>
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-semibold">Database Bahan Baku</h3>
+                    <div class="flex gap-2">
+                        <button id="btn-download-bahan" class="btn-secondary flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="file-down" class="w-5 h-5"></i> Unduh Excel</button>
+                        <button id="btn-import-bahan" class="btn-info flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="file-up" class="w-5 h-5"></i> Impor Excel</button>
+                        <button id="btn-add-bahan" class="btn-primary flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="plus-circle" class="w-5 h-5"></i> Tambah Bahan</button>
+                        <input type="file" id="import-bahan-file" class="hidden" accept=".xlsx, .xls">
+                    </div>
+                </div>
+                <div class="card overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="table-header"><tr><th class="p-4 w-12"></th><th class="p-4">Jenis Bahan</th><th class="p-4">Ukuran</th><th class="p-4">Status</th><th class="p-4">Aksi</th></tr></thead><tbody id="bahan-table-body" data-type="bahan"></tbody></table></div></div>
+            </div>
+
+            <!-- Plastik View -->
+            <div id="view-plastik" class="hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-semibold">Database Jenis Plastik</h3>
+                    <div class="flex gap-2">
+                        <button id="btn-download-plastik" class="btn-secondary flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="file-down" class="w-5 h-5"></i> Unduh Excel</button>
+                        <button id="btn-import-plastik" class="btn-info flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="file-up" class="w-5 h-5"></i> Impor Excel</button>
+                        <button id="btn-add-plastik" class="btn-primary flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="plus-circle" class="w-5 h-5"></i> Tambah Plastik</button>
+                        <input type="file" id="import-plastik-file" class="hidden" accept=".xlsx, .xls">
+                    </div>
+                </div>
+                <div class="card overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="table-header"><tr><th class="p-4 w-12"></th><th class="p-4">Jenis Plastik</th><th class="p-4">Satuan</th><th class="p-4">Lonjor per Kg</th><th class="p-4">Status</th><th class="p-4">Aksi</th></tr></thead><tbody id="plastik-table-body" data-type="plastik"></tbody></table></div></div>
+            </div>
+            
+            <!-- Dus View -->
+            <div id="view-dus" class="hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-semibold">Database Jenis Dus</h3>
+                    <div class="flex gap-2">
+                        <button id="btn-download-dus" class="btn-secondary flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="file-down" class="w-5 h-5"></i> Unduh Excel</button>
+                        <button id="btn-import-dus" class="btn-info flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="file-up" class="w-5 h-5"></i> Impor Excel</button>
+                        <button id="btn-add-dus" class="btn-primary flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="plus-circle" class="w-5 h-5"></i> Tambah Dus</button>
+                        <input type="file" id="import-dus-file" class="hidden" accept=".xlsx, .xls">
+                    </div>
+                </div>
+                <div class="card overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="table-header"><tr><th class="p-4 w-12"></th><th class="p-4">Jenis Dus</th><th class="p-4">Ukuran</th><th class="p-4">Status</th><th class="p-4">Aksi</th></tr></thead><tbody id="dus-table-body" data-type="dus"></tbody></table></div></div>
+            </div>
+            
+            <!-- Mesin View -->
+            <div id="view-mesin" class="hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-semibold">Database Mesin Produksi</h3>
+                    <div class="flex gap-2">
+                        <button id="btn-download-mesin" class="btn-secondary flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="file-down" class="w-5 h-5"></i> Unduh Excel</button>
+                        <button id="btn-import-mesin" class="btn-info flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="file-up" class="w-5 h-5"></i> Impor Excel</button>
+                        <button id="btn-add-mesin" class="btn-primary flex items-center gap-2 px-4 py-2 rounded-lg"><i data-lucide="plus-circle" class="w-5 h-5"></i> Tambah Mesin</button>
+                        <input type="file" id="import-mesin-file" class="hidden" accept=".xlsx, .xls">
+                    </div>
+                </div>
+                <div class="card overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="table-header"><tr><th class="p-4 w-12"></th><th class="p-4">Nama Mesin</th><th class="p-4">Kecepatan Dasar (gr/hari)</th><th class="p-4">Afal Mesin (desimal)</th><th class="p-4">Jumlah Personil</th><th class="p-4">Status</th><th class="p-4">Aksi</th></tr></thead><tbody id="mesin-table-body" data-type="mesin"></tbody></table></div></div>
+            </div>
+        </main>
+
+        <!-- Modal for Add/Edit Data -->
+        <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop"><div class="modal-content w-full max-w-2xl rounded-lg shadow-lg p-8 m-4 overflow-y-auto max-h-[90vh]"><div class="flex justify-between items-center mb-6"><h3 id="modal-title" class="text-2xl font-bold"></h3><button id="modal-close" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-6 h-6"></i></button></div><form id="modal-form"><input type="hidden" id="edit-id"><div id="form-fields" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div><div class="mt-8 flex justify-end gap-4"><button type="button" id="modal-cancel" class="btn-secondary px-6 py-2 rounded-lg">Batal</button><button type="submit" class="btn-primary px-6 py-2 rounded-lg">Simpan</button></div></form></div></div>
+    </div>
+
+    <script type="module">
+        lucide.createIcons();
+
+        let dbProduk = [], dbPlastik = [], dbDus = [], dbMesin = [], dbBahan = [], dbRencana = [], dbUsers = [];
+        let rekapDataCache = {}; // Cache for rekap download
+        let currentDate = new Date();
+        let draggedItem = null;
+        let draggedColumn = null;
+        let selectedHolidays = [];
+        let machineWorkloadChart, recapChart, materialUsageChart;
+        let columnOrder = [];
+
+        // --- AUTH ELEMENTS ---
+        const authContainer = document.getElementById('auth-container');
+        const appContainer = document.getElementById('app-container');
+        const loginView = document.getElementById('login-view');
+        const createAccountView = document.getElementById('create-account-view');
+        const deleteAccountView = document.getElementById('delete-account-view');
+        
+        // --- APP ELEMENTS ---
+        const themeToggle = document.getElementById('theme-toggle');
+        const sunIcon = themeToggle.querySelector('[data-lucide="sun"]');
+        const moonIcon = themeToggle.querySelector('[data-lucide="moon"]');
+        const views = { dashboard: document.getElementById('view-dashboard'), rencana: document.getElementById('view-rencana'), produk: document.getElementById('view-produk'), bahan: document.getElementById('view-bahan'), plastik: document.getElementById('view-plastik'), dus: document.getElementById('view-dus'), mesin: document.getElementById('view-mesin') };
+        const navItems = { 
+            dashboard: document.getElementById('nav-dashboard'), 
+            rencana: document.getElementById('nav-rencana'), 
+            produk: document.getElementById('nav-produk'), 
+            bahan: document.getElementById('nav-bahan'), 
+            plastik: document.getElementById('nav-plastik'), 
+            dus: document.getElementById('nav-dus'), 
+            mesin: document.getElementById('nav-mesin') 
+        };
+        const navDatabaseToggle = document.getElementById('nav-database');
+        const submenuDatabase = document.getElementById('submenu-database');
+        const navDatabaseChevron = document.getElementById('nav-database-chevron');
+        const pageTitle = document.getElementById('page-title');
+        const modal = document.getElementById('modal'), modalTitle = document.getElementById('modal-title'), modalForm = document.getElementById('modal-form'), formFields = document.getElementById('form-fields'), editIdInput = document.getElementById('edit-id');
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('date').textContent = now.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            document.getElementById('time').textContent = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+        setInterval(updateClock, 1000);
+
+        function navigateTo(viewName) {
+            const databaseViews = ['produk', 'bahan', 'plastik', 'dus', 'mesin'];
+
+            // 1. Show/hide content views
+            Object.values(views).forEach(v => v.classList.add('hidden'));
+            views[viewName].classList.remove('hidden');
+
+            // 2. Reset ALL item styles first
+            Object.values(navItems).forEach(item => item.classList.remove('bg-gray-700', 'text-white', 'font-semibold'));
+            navDatabaseToggle.classList.remove('bg-gray-700');
+
+            // 3. Apply active styles
+            navItems[viewName].classList.add('bg-gray-700', 'text-white', 'font-semibold');
+
+            // 4. Handle parent menu state
+            if (databaseViews.includes(viewName)) {
+                // If we navigated to a sub-item, make sure its parent is visually "active" too and open
+                navDatabaseToggle.classList.add('bg-gray-700');
+                submenuDatabase.classList.remove('hidden');
+                navDatabaseChevron.classList.add('rotate-180');
+            } else {
+                // If we navigated to a main item, ensure the submenu is closed
+                submenuDatabase.classList.add('hidden');
+                navDatabaseChevron.classList.remove('rotate-180');
+            }
+
+            // 5. Update page title and run view-specific functions
+            pageTitle.textContent = { dashboard: 'Dashboard', rencana: 'Rencana Produksi', produk: 'Manajemen Produk', bahan: 'Manajemen Bahan', plastik: 'Manajemen Plastik', dus: 'Manajemen Dus', mesin: 'Manajemen Mesin' }[viewName];
+            if (viewName === 'dashboard') {
+                updateDashboardStats();
+                renderCalendar();
+                renderOngoingProduction();
+                renderMachineWorkloadChart();
+            }
+            if (viewName === 'bahan') {
+                renderMaterialUsageChart();
+            }
+        }
+
+        // --- EVENT LISTENERS ---
+        navDatabaseToggle.addEventListener('click', (e) => {
+            e.preventDefault();
+            submenuDatabase.classList.toggle('hidden');
+            navDatabaseChevron.classList.toggle('rotate-180');
+        });
+
+        Object.keys(navItems).forEach(key => navItems[key].addEventListener('click', (e) => { e.preventDefault(); navigateTo(key); }));
+
+        function loadData() {
+            dbUsers = JSON.parse(localStorage.getItem('dbUsers')) || [];
+            if (dbUsers.length === 0) { dbUsers.push({ username: 'admin', password: 'password' }); }
+            
+            dbBahan = JSON.parse(localStorage.getItem('dbBahan')) || [];
+            if (dbBahan.length === 0) {
+                dbBahan.push({ id: 1, jenis_bahan: 'MAS 2.159', ukuran: 'Standar', status: 'Aktif' });
+                dbBahan.push({ id: 2, jenis_bahan: 'CALMIX', ukuran: 'Bubuk', status: 'Aktif' });
+            }
+
+            dbPlastik = JSON.parse(localStorage.getItem('dbPlastik')) || [];
+            if (dbPlastik.length === 0) { dbPlastik.push({ id: 1, jenis_plastik: 'HDPE 50cm', satuan: 'Lembar', lonjor_per_kg: 5, status: 'Aktif' }); }
+            
+            dbDus = JSON.parse(localStorage.getItem('dbDus')) || [];
+            if (dbDus.length === 0) { dbDus.push({ id: 1, jenis_dus: 'Karton Box A1', ukuran: '30x20x15 cm', status: 'Aktif' }); }
+            
+            dbMesin = JSON.parse(localStorage.getItem('dbMesin')) || [];
+            if (dbMesin.length === 0) { dbMesin.push({ id: 1, nama_mesin: 'Mesin Injeksi A', kecepatan_produksi: 100000, afal_mesin: 1.05, jumlah_personil: 2, status: 'Aktif' }); }
+
+            dbProduk = JSON.parse(localStorage.getItem('dbProduk')) || [];
+            if (dbProduk.length === 0) { 
+                dbProduk.push({ 
+                    id: 1, 
+                    nama_barang: 'Produk A', 
+                    gramasi: 25.5, 
+                    pcs_per_dus: 24,
+                    lonjor_per_dus: 1, 
+                    id_plastik: 1, 
+                    id_dus: 1, 
+                    komposisi: [{ bahanId: 1, persentase: 60 }, { bahanId: 2, persentase: 40 }],
+                    status: 'Aktif'
+                });
+            }
+
+            dbRencana = JSON.parse(localStorage.getItem('dbRencana')) || [];
+            columnOrder = JSON.parse(localStorage.getItem('columnOrder')) || [];
+            saveAllData();
+        }
+
+        function saveAllData() {
+            localStorage.setItem('dbUsers', JSON.stringify(dbUsers));
+            localStorage.setItem('dbProduk', JSON.stringify(dbProduk));
+            localStorage.setItem('dbPlastik', JSON.stringify(dbPlastik));
+            localStorage.setItem('dbDus', JSON.stringify(dbDus));
+            localStorage.setItem('dbMesin', JSON.stringify(dbMesin));
+            localStorage.setItem('dbBahan', JSON.stringify(dbBahan));
+            localStorage.setItem('dbRencana', JSON.stringify(dbRencana));
+            localStorage.setItem('columnOrder', JSON.stringify(columnOrder));
+        }
+
+        function renderAll() {
+            renderProdukTable(); 
+            renderBahanTable();
+            renderPlastikTable(); 
+            renderDusTable(); 
+            renderMesinTable(); 
+            renderRencanaTable(); 
+            updateDashboardStats();
+        }
+        
+        function updateDashboardStats() {
+            document.getElementById('total-produk').textContent = dbProduk.length;
+            document.getElementById('total-bahan').textContent = dbBahan.length;
+            document.getElementById('total-plastik').textContent = dbPlastik.length;
+            document.getElementById('total-dus').textContent = dbDus.length;
+            document.getElementById('total-mesin').textContent = dbMesin.length;
+        }
+
+        const sortData = (data) => {
+            return [...data].sort((a, b) => {
+                if (a.status === 'Aktif' && b.status !== 'Aktif') return -1;
+                if (a.status !== 'Aktif' && b.status === 'Aktif') return 1;
+                return 0;
+            });
+        };
+
+        function renderProdukTable() {
+            const tbody = document.getElementById('produk-table-body');
+            tbody.innerHTML = dbProduk.length === 0 ? `<tr><td colspan="10" class="text-center p-8 text-gray-500">Belum ada data produk.</td></tr>` : dbProduk.map(p => {
+                const plastik = dbPlastik.find(pl => pl.id === p.id_plastik);
+                const dus = dbDus.find(d => d.id === p.id_dus);
+                const komposisiStr = (p.komposisi || []).map(k => {
+                    const bahan = dbBahan.find(b => b.id === k.bahanId);
+                    return `${bahan ? bahan.jenis_bahan : 'N/A'} (${k.persentase}%)`;
+                }).join(', ');
+
+                return `<tr class="table-row border-b border-[var(--border-color)]" draggable="true" data-id="${p.id}">
+                    <td class="p-4 cursor-grab"><i data-lucide="grip-vertical" class="w-4 h-4 text-gray-500"></i></td>
+                    <td class="p-4 font-medium">${p.nama_barang}</td>
+                    <td class="p-4">${p.gramasi} gr</td>
+                    <td class="p-4">${p.pcs_per_dus}</td>
+                    <td class="p-4">${p.lonjor_per_dus}</td>
+                    <td class="p-4">${plastik?.jenis_plastik || 'N/A'}</td>
+                    <td class="p-4">${dus?.jenis_dus || 'N/A'}</td>
+                    <td class="p-4 text-xs">${komposisiStr}</td>
+                    <td class="p-4"><span class="status-badge ${p.status === 'Aktif' ? 'status-aktif' : 'status-tidak-aktif'}">${p.status}</span></td>
+                    <td class="p-4 flex gap-2">
+                        <button class="btn-edit-produk p-2 rounded-md btn-secondary" data-id="${p.id}"><i data-lucide="edit" class="w-4 h-4"></i></button>
+                        <button class="btn-delete-produk p-2 rounded-md btn-danger" data-id="${p.id}"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </td>
+                </tr>`;
+            }).join('');
+            lucide.createIcons();
+            addRowDragAndDropListeners();
+        }
+
+        function renderBahanTable() {
+            const tbody = document.getElementById('bahan-table-body');
+             tbody.innerHTML = dbBahan.length === 0 ? `<tr><td colspan="5" class="text-center p-8 text-gray-500">Belum ada data.</td></tr>` : dbBahan.map(b => `<tr class="table-row border-b border-[var(--border-color)]" draggable="true" data-id="${b.id}"><td class="p-4 cursor-grab"><i data-lucide="grip-vertical" class="w-4 h-4 text-gray-500"></i></td><td class="p-4 font-medium">${b.jenis_bahan}</td><td class="p-4">${b.ukuran}</td><td class="p-4"><span class="status-badge ${b.status === 'Aktif' ? 'status-aktif' : 'status-tidak-aktif'}">${b.status}</span></td><td class="p-4 flex gap-2"><button class="btn-edit-bahan p-2 rounded-md btn-secondary" data-id="${b.id}"><i data-lucide="edit" class="w-4 h-4"></i></button><button class="btn-delete-bahan p-2 rounded-md btn-danger" data-id="${b.id}"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td></tr>`).join('');
+            lucide.createIcons();
+            addRowDragAndDropListeners();
+        }
+
+        function renderPlastikTable() {
+            const tbody = document.getElementById('plastik-table-body');
+            tbody.innerHTML = dbPlastik.length === 0 ? `<tr><td colspan="6" class="text-center p-8 text-gray-500">Belum ada data.</td></tr>` : dbPlastik.map(p => `<tr class="table-row border-b border-[var(--border-color)]" draggable="true" data-id="${p.id}"><td class="p-4 cursor-grab"><i data-lucide="grip-vertical" class="w-4 h-4 text-gray-500"></i></td><td class="p-4 font-medium">${p.jenis_plastik}</td><td class="p-4">${p.satuan}</td><td class="p-4">${p.lonjor_per_kg}</td><td class="p-4"><span class="status-badge ${p.status === 'Aktif' ? 'status-aktif' : 'status-tidak-aktif'}">${p.status}</span></td><td class="p-4 flex gap-2"><button class="btn-edit-plastik p-2 rounded-md btn-secondary" data-id="${p.id}"><i data-lucide="edit" class="w-4 h-4"></i></button><button class="btn-delete-plastik p-2 rounded-md btn-danger" data-id="${p.id}"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td></tr>`).join('');
+            lucide.createIcons();
+            addRowDragAndDropListeners();
+        }
+        
+        function renderDusTable() {
+            const tbody = document.getElementById('dus-table-body');
+            tbody.innerHTML = dbDus.length === 0 ? `<tr><td colspan="5" class="text-center p-8 text-gray-500">Belum ada data.</td></tr>` : dbDus.map(d => `<tr class="table-row border-b border-[var(--border-color)]" draggable="true" data-id="${d.id}"><td class="p-4 cursor-grab"><i data-lucide="grip-vertical" class="w-4 h-4 text-gray-500"></i></td><td class="p-4 font-medium">${d.jenis_dus}</td><td class="p-4">${d.ukuran}</td><td class="p-4"><span class="status-badge ${d.status === 'Aktif' ? 'status-aktif' : 'status-tidak-aktif'}">${d.status}</span></td><td class="p-4 flex gap-2"><button class="btn-edit-dus p-2 rounded-md btn-secondary" data-id="${d.id}"><i data-lucide="edit" class="w-4 h-4"></i></button><button class="btn-delete-dus p-2 rounded-md btn-danger" data-id="${d.id}"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td></tr>`).join('');
+            lucide.createIcons();
+            addRowDragAndDropListeners();
+        }
+
+        function renderMesinTable() {
+            const tbody = document.getElementById('mesin-table-body');
+            tbody.innerHTML = dbMesin.length === 0 ? `<tr><td colspan="7" class="text-center p-8 text-gray-500">Belum ada data mesin.</td></tr>` : dbMesin.map(m => `<tr class="table-row border-b border-[var(--border-color)]" draggable="true" data-id="${m.id}"><td class="p-4 cursor-grab"><i data-lucide="grip-vertical" class="w-4 h-4 text-gray-500"></i></td><td class="p-4 font-medium">${m.nama_mesin}</td><td class="p-4">${m.kecepatan_produksi}</td><td class="p-4">${m.afal_mesin}</td><td class="p-4">${m.jumlah_personil}</td><td class="p-4"><span class="status-badge ${m.status === 'Aktif' ? 'status-aktif' : 'status-tidak-aktif'}">${m.status}</span></td><td class="p-4 flex gap-2"><button class="btn-edit-mesin p-2 rounded-md btn-secondary" data-id="${m.id}"><i data-lucide="edit" class="w-4 h-4"></i></button><button class="btn-delete-mesin p-2 rounded-md btn-danger" data-id="${m.id}"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td></tr>`).join('');
+            lucide.createIcons();
+            addRowDragAndDropListeners();
+        }
+
+        function renderRencanaTable() {
+            const headerRow = document.getElementById('rencana-table-header-row');
+            const tbody = document.getElementById('rencana-table-body');
+            
+            const activeBahan = dbBahan.filter(b => b.status === 'Aktif');
+            const formatKg = (num) => (num || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            
+            const allColumns = {
+                'aksi': { header: 'Aksi', sticky: true, class: 'sticky left-0 bg-[var(--bg-card)] z-10' },
+                'noUrut': { header: 'No. Urut' }, 'mesin': { header: 'Mesin' }, 'personil': { header: 'Jml. Personil' },
+                'barang': { header: 'Nama Barang' }, 'po': { header: 'No. PO' }, 'bottom': { header: 'Bottom' },
+                'jadwal': { header: 'Jadwal Produksi' }, 'hari': { header: 'Hari Produksi' }, 'jmlProduksi': { header: 'Jml. Produksi (Dus)' },
+                'totalPcs': { header: 'Total Pcs' }, 'dus': { header: 'Dus' }, 'plastik': { header: 'Plastik' },
+                'kebutuhanPlastik': { header: 'Kebutuhan Plastik (Kg)' },
+                ...Object.fromEntries(activeBahan.map(b => [`planBahan_${b.id}`, { header: `Plan: ${b.jenis_bahan} (Kg)`, class: 'bg-blue-900/50' }])),
+                'realisasiInput': { header: 'Realisasi (Dus)', class: 'bg-green-900/50' },
+                'realisasiDus': { header: 'Real: Dus', class: 'bg-green-900/50' },
+                'realisasiPlastik': { header: 'Real: Plastik (Kg)', class: 'bg-green-900/50' },
+                ...Object.fromEntries(activeBahan.map(b => [`realBahan_${b.id}`, { header: `Real: ${b.jenis_bahan} (Kg)`, class: 'bg-green-900/50' }]))
+            };
+
+            if (columnOrder.length === 0) {
+                columnOrder = Object.keys(allColumns);
+            }
+
+            headerRow.innerHTML = columnOrder.map(key => `<th class="p-4 ${allColumns[key].class || ''}" data-key="${key}" draggable="true">${allColumns[key].header}</th>`).join('');
+
+            tbody.innerHTML = dbRencana.length === 0 ? `<tr><td colspan="${columnOrder.length}" class="text-center p-8 text-gray-500">Belum ada rencana produksi.</td></tr>` : dbRencana.map(r => {
+                const isCompleted = r.realisasiProduksiDus && r.realisasiProduksiDus >= r.jumlahProduksiDus;
+                const statusClass = r.realisasiProduksiDus ? (isCompleted ? 'status-completed' : 'status-incomplete') : '';
+                
+                const cells = {
+                    'aksi': `<td class="p-4 sticky left-0 bg-[var(--bg-card)] z-10 flex gap-2 cursor-grab"><i data-lucide="grip-vertical" class="w-4 h-4 text-gray-500"></i>
+                                 <button class="btn-edit-rencana p-2 rounded-md btn-secondary" data-id="${r.id}"><i data-lucide="edit" class="w-4 h-4"></i></button>
+                                 <button class="btn-delete-rencana p-2 rounded-md btn-danger" data-id="${r.id}"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                             </td>`,
+                    'noUrut': `<td class="p-4">${r.noUrut}</td>`,
+                    'mesin': `<td class="p-4" style="color: ${getColorForMachine(r.mesin.id)}; font-weight: bold;">${r.mesin.nama_mesin}</td>`,
+                    'personil': `<td class="p-4">${r.mesin.jumlah_personil}</td>`,
+                    'barang': `<td class="p-4 font-medium">${r.produk.nama_barang}</td>`,
+                    'po': `<td class="p-4">${r.noPo}</td>`, 'bottom': `<td class="p-4">${r.bottom}</td>`,
+                    'jadwal': `<td class="p-4">${r.jadwalMulai} - ${r.jadwalSelesai}</td>`, 'hari': `<td class="p-4">${r.jumlahHari.toFixed(1)} hari</td>`,
+                    'jmlProduksi': `<td class="p-4">${r.jumlahProduksiDus.toLocaleString('id-ID')}</td>`,
+                    'totalPcs': `<td class="p-4">${r.totalPcs.toLocaleString('id-ID')}</td>`,
+                    'dus': `<td class="p-4">${r.dus.jenis_dus}</td>`, 'plastik': `<td class="p-4">${r.plastik.jenis_plastik}</td>`,
+                    'kebutuhanPlastik': `<td class="p-4">${formatKg(r.kebutuhanPlastikKg)}</td>`,
+                    'realisasiInput': `<td class="p-4 bg-green-900/20"><input type="number" class="w-24 p-1 rounded-md realisasi-input" data-id="${r.id}" value="${r.realisasiProduksiDus || ''}" placeholder="0"></td>`,
+                };
+                
+                activeBahan.forEach(bahan => {
+                    const kebutuhan = r.kebutuhanBahan[bahan.jenis_bahan] || 0;
+                    cells[`planBahan_${bahan.id}`] = `<td class="p-4 bg-blue-900/20 ${kebutuhan > 0.001 ? '' : 'text-center text-gray-500'}">${kebutuhan > 0.001 ? formatKg(kebutuhan) : '-'}</td>`;
+                });
+
+                if (r.realisasiProduksiDus && r.realisasiProduksiDus > 0) {
+                    const produk = dbProduk.find(p => p.id === r.produk.id);
+                    const mesin = dbMesin.find(m => m.id === r.mesin.id);
+                    const plastik = dbPlastik.find(p => p.id === produk.id_plastik);
+                    
+                    const realisasiKebutuhanDus = r.realisasiProduksiDus;
+                    const realisasiKebutuhanPlastikKg = (realisasiKebutuhanDus * produk.lonjor_per_dus) / plastik.lonjor_per_kg;
+                    const realisasiTotalBeratGram = (realisasiKebutuhanDus * produk.pcs_per_dus * produk.gramasi) * mesin.afal_mesin;
+                    
+                    cells['realisasiDus'] = `<td class="p-4 bg-green-900/20">${realisasiKebutuhanDus.toLocaleString('id-ID')}</td>`;
+                    cells['realisasiPlastik'] = `<td class="p-4 bg-green-900/20">${formatKg(realisasiKebutuhanPlastikKg)}</td>`;
+
+                    const realisasiKebutuhanBahan = {};
+                     (produk.komposisi || []).forEach(komp => {
+                        const bahanInfo = dbBahan.find(b => b.id === komp.bahanId);
+                        if (bahanInfo) {
+                           realisasiKebutuhanBahan[bahanInfo.jenis_bahan] = (realisasiTotalBeratGram * (komp.persentase / 100)) / 1000;
+                        }
+                    });
+
+                    activeBahan.forEach(bahan => {
+                         const kebutuhan = realisasiKebutuhanBahan[bahan.jenis_bahan] || 0;
+                         cells[`realBahan_${bahan.id}`] = `<td class="p-4 bg-green-900/20 ${kebutuhan > 0.001 ? '' : 'text-center text-gray-500'}">${kebutuhan > 0.001 ? formatKg(kebutuhan) : '-'}</td>`;
+                    });
+                } else {
+                    cells['realisasiDus'] = `<td class="p-4 text-center bg-green-900/20">-</td>`;
+                    cells['realisasiPlastik'] = `<td class="p-4 text-center bg-green-900/20">-</td>`;
+                    activeBahan.forEach(bahan => { cells[`realBahan_${bahan.id}`] = `<td class="p-4 text-center bg-green-900/20">-</td>`; });
+                }
+
+                return `<tr class="table-row border-b border-[var(--border-color)] ${statusClass}" draggable="true" data-id="${r.id}">
+                            ${columnOrder.map(key => cells[key]).join('')}
+                        </tr>`;
+
+            }).join('');
+            lucide.createIcons();
+            addRowDragAndDropListeners();
+            addColumnDragAndDropListeners();
+        }
+
+        function openModal(type, data = null) {
+            modalForm.reset(); 
+            editIdInput.value = data && data.id ? data.id : ''; 
+            
+            const actionButtons = modal.querySelector('.justify-end');
+            actionButtons.classList.remove('hidden');
+
+            const statusOptions = (currentStatus) => `
+                <option value="Aktif" ${currentStatus === 'Aktif' ? 'selected' : ''}>Aktif</option>
+                <option value="Tidak Aktif" ${currentStatus === 'Tidak Aktif' ? 'selected' : ''}>Tidak Aktif</option>
+            `;
+
+            if (type.startsWith('produk')) {
+                modalTitle.textContent = type.endsWith('-edit') ? 'Ubah Data Produk' : 'Tambah Produk Baru';
+                const produkData = data && data.id ? dbProduk.find(p => p.id === data.id) : {};
+                const plastikOpts = dbPlastik.filter(p => p.status === 'Aktif').map(p => `<option value="${p.id}" ${produkData.id_plastik === p.id ? 'selected' : ''}>${p.jenis_plastik}</option>`).join('');
+                const dusOpts = dbDus.filter(d => d.status === 'Aktif').map(d => `<option value="${d.id}" ${produkData.id_dus === d.id ? 'selected' : ''}>${d.jenis_dus}</option>`).join('');
+                let komposisiHTML = (produkData.komposisi && produkData.komposisi.length > 0) ? produkData.komposisi.map((k, index) => renderKomposisiRow(k, index)).join('') : renderKomposisiRow(null, 0);
+                formFields.innerHTML = `
+                    <div><label>Nama Barang</label><input type="text" id="nama_barang" value="${produkData.nama_barang || ''}" class="w-full p-2 mt-1" required></div>
+                    <div><label>Gramasi (gr)</label><input type="number" step="0.01" id="gramasi" value="${produkData.gramasi || ''}" class="w-full p-2 mt-1" required></div>
+                    <div><label>Pcs per Dus</label><input type="number" id="pcs_per_dus" value="${produkData.pcs_per_dus || ''}" class="w-full p-2 mt-1" required></div>
+                    <div><label>Lonjor per Dus</label><input type="number" step="0.01" id="lonjor_per_dus" value="${produkData.lonjor_per_dus || ''}" class="w-full p-2 mt-1" required></div>
+                    <div><label>Jenis Plastik</label><select id="id_plastik" class="w-full p-2 mt-1" required>${plastikOpts}</select></div>
+                    <div><label>Jenis Dus</label><select id="id_dus" class="w-full p-2 mt-1" required>${dusOpts}</select></div>
+                    <div><label>Status</label><select id="status" class="w-full p-2 mt-1" required>${statusOptions(produkData.status || 'Aktif')}</select></div>
+                    <div class="md:col-span-2"><hr class="border-[var(--border-color)] my-2">
+                        <div class="flex justify-between items-center mb-2">
+                             <p class="font-semibold">Komposisi Bahan Baku</p>
+                             <button type="button" id="btn-add-komposisi" class="btn-info text-xs px-2 py-1 rounded">Tambah Bahan</button>
+                        </div>
+                        <div id="komposisi-container" class="space-y-2">${komposisiHTML}</div>
+                         <p id="total-persentase" class="text-right text-sm mt-2 font-bold"></p>
+                    </div>`;
+                document.getElementById('komposisi-container').addEventListener('click', e => { if(e.target.closest('.btn-remove-komposisi')) { e.target.closest('.komposisi-row').remove(); updateTotalPersentase(); } });
+                document.getElementById('btn-add-komposisi').addEventListener('click', () => { const container = document.getElementById('komposisi-container'); container.insertAdjacentHTML('beforeend', renderKomposisiRow(null, container.children.length)); lucide.createIcons(); });
+                formFields.addEventListener('input', updateTotalPersentase);
+                updateTotalPersentase();
+            } else if (type.startsWith('bahan')) {
+                modalTitle.textContent = type.endsWith('-edit') ? 'Ubah Data Bahan' : 'Tambah Bahan Baru';
+                const bahanData = data && data.id ? dbBahan.find(b => b.id === data.id) : {};
+                formFields.innerHTML = `<div><label>Jenis Bahan</label><input type="text" id="jenis_bahan" value="${bahanData.jenis_bahan || ''}" class="w-full p-2 mt-1" required></div><div><label>Ukuran</label><input type="text" id="ukuran" value="${bahanData.ukuran || ''}" class="w-full p-2 mt-1"></div><div class="md:col-span-2"><label>Status</label><select id="status" class="w-full p-2 mt-1" required>${statusOptions(bahanData.status || 'Aktif')}</select></div>`;
+            } else if (type.startsWith('plastik')) {
+                modalTitle.textContent = type.endsWith('-edit') ? 'Ubah Data Plastik' : 'Tambah Plastik Baru';
+                const plastikData = data && data.id ? dbPlastik.find(p => p.id === data.id) : {};
+                formFields.innerHTML = `<div class="md:col-span-2"><label>Jenis Plastik</label><input type="text" id="jenis_plastik" value="${plastikData.jenis_plastik || ''}" class="w-full p-2 mt-1" required></div><div><label>Satuan</label><input type="text" id="satuan" value="${plastikData.satuan || ''}" class="w-full p-2 mt-1" required></div><div><label>Lonjor per Kg</label><input type="number" step="0.01" id="lonjor_per_kg" value="${plastikData.lonjor_per_kg || ''}" class="w-full p-2 mt-1" required></div><div class="md:col-span-2"><label>Status</label><select id="status" class="w-full p-2 mt-1" required>${statusOptions(plastikData.status || 'Aktif')}</select></div>`;
+            } else if (type.startsWith('dus')) {
+                modalTitle.textContent = type.endsWith('-edit') ? 'Ubah Data Dus' : 'Tambah Dus Baru';
+                 const dusData = data && data.id ? dbDus.find(d => d.id === data.id) : {};
+                formFields.innerHTML = `<div><label>Jenis Dus</label><input type="text" id="jenis_dus" value="${dusData.jenis_dus || ''}" class="w-full p-2 mt-1" required></div><div><label>Ukuran</label><input type="text" id="ukuran" value="${dusData.ukuran || ''}" class="w-full p-2 mt-1" required></div><div class="md:col-span-2"><label>Status</label><select id="status" class="w-full p-2 mt-1" required>${statusOptions(dusData.status || 'Aktif')}</select></div>`;
+            } else if (type.startsWith('mesin')) {
+                modalTitle.textContent = type.endsWith('-edit') ? 'Ubah Data Mesin' : 'Tambah Mesin Baru';
+                const mesinData = data && data.id ? dbMesin.find(m => m.id === data.id) : {};
+                formFields.innerHTML = `<div><label>Nama Mesin</label><input type="text" id="nama_mesin" value="${mesinData.nama_mesin || ''}" class="w-full p-2 mt-1" required></div><div><label>Kecepatan Dasar (gr/hari)</label><input type="number" id="kecepatan_produksi" value="${mesinData.kecepatan_produksi || ''}" class="w-full p-2 mt-1" required></div><div><label>Afal Mesin (desimal, cth: 1.05)</label><input type="number" step="0.01" id="afal_mesin" value="${mesinData.afal_mesin || 1.0}" class="w-full p-2 mt-1" required></div><div><label>Jumlah Personil</label><input type="number" id="jumlah_personil" value="${mesinData.jumlah_personil || ''}" class="w-full p-2 mt-1" required></div><div class="md:col-span-2"><label>Status</label><select id="status" class="w-full p-2 mt-1" required>${statusOptions(mesinData.status || 'Aktif')}</select></div>`;
+            } else if (type === 'info-list') {
+                 modalTitle.textContent = data.title;
+                 const activeItems = data.db.filter(item => item.status === 'Aktif');
+                 const inactiveItems = data.db.filter(item => item.status !== 'Aktif');
+                 let listHtml = '<div class="space-y-4">';
+                 listHtml += '<div><h4 class="text-lg font-semibold text-green-400 mb-2">Aktif</h4>';
+                 if (activeItems.length > 0) {
+                     listHtml += `<ul class="list-disc list-inside text-gray-300">`;
+                     activeItems.forEach(item => {
+                         let mainText = item[data.key];
+                         let subText = data.subKey && item[data.subKey] ? ` (${item[data.subKey]})` : '';
+                         listHtml += `<li>${mainText}${subText}</li>`;
+                     });
+                     listHtml += `</ul>`;
+                 } else {
+                     listHtml += '<p class="text-gray-500">Tidak ada item aktif.</p>';
+                 }
+                 listHtml += '</div>';
+
+                 if (inactiveItems.length > 0) {
+                     listHtml += '<div><h4 class="text-lg font-semibold text-red-400 mb-2">Tidak Aktif</h4>';
+                     listHtml += `<ul class="list-disc list-inside text-gray-300">`;
+                     inactiveItems.forEach(item => {
+                         let mainText = item[data.key];
+                         let subText = data.subKey && item[data.subKey] ? ` (${item[data.subKey]})` : '';
+                         listHtml += `<li>${mainText}${subText}</li>`;
+                     });
+                     listHtml += `</ul></div>`;
+                 }
+                 listHtml += '</div>';
+                 formFields.innerHTML = listHtml;
+                 actionButtons.classList.add('hidden');
+            } else if (type.startsWith('rencana')) {
+                 modalTitle.textContent = type.endsWith('-edit') ? 'Ubah Rencana Produksi' : 'Buat Rencana Produksi Baru';
+                 const rencanaData = type.endsWith('-edit') ? dbRencana.find(r => r.id === data.id) : {};
+                 const barangSelect = '<option value="">Pilih Barang...</option>' + dbProduk.filter(p=>p.status === 'Aktif').map(p => `<option value="${p.id}" ${rencanaData.produk && rencanaData.produk.id === p.id ? 'selected' : ''}>${p.nama_barang}</option>`).join('');
+                 const mesinSelect = '<option value="">Pilih Mesin...</option>' + dbMesin.filter(m=>m.status === 'Aktif').map(m => `<option value="${m.id}" ${rencanaData.mesin && rencanaData.mesin.id === m.id ? 'selected' : ''}>${m.nama_mesin}</option>`).join('');
+                 formFields.innerHTML = `
+                    <div><label>No. Urut</label><input type="number" id="calc-no-urut" class="w-full p-2 mt-1" value="${rencanaData.noUrut || ''}" required></div>
+                    <div><label>No. PO</label><input type="text" id="calc-no-po" class="w-full p-2 mt-1" value="${rencanaData.noPo || ''}" required></div>
+                    <div><label>Bottom</label><input type="text" id="calc-bottom" class="w-full p-2 mt-1" value="${rencanaData.bottom || ''}" required></div>
+                    <div><label>Jumlah Produksi (Dus)</label><input type="number" id="calc-jumlah-produksi" class="w-full p-2 mt-1" value="${rencanaData.jumlahProduksiDus || ''}" required></div>
+                    <div class="md:col-span-2"><label>Nama Barang</label><select id="calc-nama-barang" class="w-full p-2 mt-1" required>${barangSelect}</select></div>
+                    <div><label>Mesin</label><select id="calc-mesin" class="w-full p-2 mt-1" required>${mesinSelect}</select></div>
+                    <div><label>Tgl. Mulai Produksi</label><input type="date" id="calc-tgl-mulai" class="w-full p-2 mt-1" value="${rencanaData.jadwalMulaiISO || ''}" required></div>
+                    <div class="md:col-span-2">
+                        <label>Hari Libur (opsional)</label>
+                        <div class="flex items-center gap-2">
+                            <input type="date" id="holiday-picker" class="w-full p-2 mt-1">
+                            <button type="button" id="btn-add-holiday" class="btn-secondary h-10 px-3 rounded-lg">Tambah</button>
+                        </div>
+                         <div id="holiday-list-container" class="flex flex-wrap gap-2 mt-2"></div>
+                    </div>`;
+
+                 selectedHolidays = rencanaData.holidays || [];
+                 renderHolidayList();
+
+                 document.getElementById('btn-add-holiday').addEventListener('click', () => {
+                    const holidayPicker = document.getElementById('holiday-picker');
+                    const holidayDate = holidayPicker.value;
+                    if (holidayDate && !selectedHolidays.includes(holidayDate)) {
+                        selectedHolidays.push(holidayDate);
+                        selectedHolidays.sort();
+                        renderHolidayList();
+                        holidayPicker.value = '';
+                    }
+                 });
+            }
+
+            modalForm.dataset.type = type; 
+            modal.classList.remove('hidden'); 
+            modal.classList.add('flex');
+        }
+        
+        function renderHolidayList() {
+            const container = document.getElementById('holiday-list-container');
+            if (!container) return;
+            container.innerHTML = selectedHolidays.map(date => `
+                <span class="holiday-tag">${date}
+                    <button type="button" class="ml-2 remove-holiday" data-date="${date}">
+                        <i data-lucide="x" class="w-4 h-4 text-gray-400 hover:text-white"></i>
+                    </button>
+                </span>
+            `).join('');
+            lucide.createIcons();
+            container.querySelectorAll('.remove-holiday').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const dateToRemove = e.currentTarget.dataset.date;
+                    selectedHolidays = selectedHolidays.filter(d => d !== dateToRemove);
+                    renderHolidayList();
+                });
+            });
+        }
+
+        function renderKomposisiRow(komposisiData, index) {
+            const bahanOpts = dbBahan.filter(b=>b.status==='Aktif').map(b => `<option value="${b.id}" ${komposisiData && komposisiData.bahanId === b.id ? 'selected' : ''}>${b.jenis_bahan}</option>`).join('');
+            return `
+                <div class="komposisi-row grid grid-cols-[1fr,auto,auto] gap-2 items-center">
+                    <select name="bahanId_${index}" class="w-full p-2" required>${bahanOpts}</select>
+                    <input type="number" step="0.01" name="persentase_${index}" value="${komposisiData ? komposisiData.persentase : ''}" class="w-24 p-2" placeholder="%" required>
+                    <button type="button" class="btn-remove-komposisi btn-danger p-2 rounded"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+            `;
+        }
+
+        function updateTotalPersentase() {
+            const container = document.getElementById('komposisi-container');
+            if(!container) return;
+            const inputs = container.querySelectorAll('input[name^="persentase_"]');
+            let total = 0;
+            inputs.forEach(input => {
+                total += parseFloat(input.value) || 0;
+            });
+            const totalEl = document.getElementById('total-persentase');
+            totalEl.textContent = `Total: ${total.toFixed(2)}%`;
+            if (Math.abs(total - 100) > 0.01) {
+                totalEl.classList.add('text-red-400');
+                totalEl.classList.remove('text-green-400');
+            } else {
+                totalEl.classList.remove('text-red-400');
+                totalEl.classList.add('text-green-400');
+            }
+        }
+
+        function closeModal() { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+
+        document.getElementById('btn-add-produk').addEventListener('click', () => openModal('produk'));
+        document.getElementById('btn-add-bahan').addEventListener('click', () => openModal('bahan'));
+        document.getElementById('btn-add-plastik').addEventListener('click', () => openModal('plastik'));
+        document.getElementById('btn-add-dus').addEventListener('click', () => openModal('dus'));
+        document.getElementById('btn-add-mesin').addEventListener('click', () => openModal('mesin'));
+        document.getElementById('btn-open-rencana-modal').addEventListener('click', () => openModal('rencana'));
+
+        function setupCrudListeners(viewId, type) {
+            document.getElementById(viewId).addEventListener('click', e => {
+                const editBtn = e.target.closest(`.btn-edit-${type}`);
+                if (editBtn) { openModal(type + '-edit', {id: parseInt(editBtn.dataset.id)}); }
+                const deleteBtn = e.target.closest(`.btn-delete-${type}`);
+                if (deleteBtn) {
+                    if (confirm(`Apakah Anda yakin ingin menghapus data ini?`)) {
+                        if (type === 'produk') dbProduk = dbProduk.filter(p => p.id !== parseInt(deleteBtn.dataset.id));
+                        if (type === 'bahan') dbBahan = dbBahan.filter(b => b.id !== parseInt(deleteBtn.dataset.id));
+                        if (type === 'plastik') dbPlastik = dbPlastik.filter(p => p.id !== parseInt(deleteBtn.dataset.id));
+                        if (type === 'dus') dbDus = dbDus.filter(d => d.id !== parseInt(deleteBtn.dataset.id));
+                        if (type === 'mesin') dbMesin = dbMesin.filter(m => m.id !== parseInt(deleteBtn.dataset.id));
+                        if (type === 'rencana') dbRencana = dbRencana.filter(r => r.id !== parseInt(deleteBtn.dataset.id));
+                        saveAllData(); renderAll();
+                    }
+                }
+            });
+        }
+        setupCrudListeners('view-produk', 'produk');
+        setupCrudListeners('view-bahan', 'bahan');
+        setupCrudListeners('view-plastik', 'plastik');
+        setupCrudListeners('view-dus', 'dus');
+        setupCrudListeners('view-mesin', 'mesin');
+        setupCrudListeners('view-rencana', 'rencana');
+
+        modalForm.addEventListener('submit', e => {
+            e.preventDefault();
+            const type = modalForm.dataset.type, id = parseInt(editIdInput.value);
+            if (type.startsWith('produk')) {
+                const komposisi = [];
+                const rows = document.querySelectorAll('.komposisi-row');
+                let totalPersen = 0;
+                 rows.forEach((row, index) => {
+                    const bahanId = parseInt(row.querySelector(`select[name="bahanId_${index}"]`).value);
+                    const persentase = parseFloat(row.querySelector(`input[name="persentase_${index}"]`).value);
+                    totalPersen += persentase;
+                    komposisi.push({ bahanId, persentase });
+                });
+
+                if (Math.abs(totalPersen - 100) > 0.01) {
+                    alert(`Total persentase komposisi harus 100%, saat ini totalnya ${totalPersen.toFixed(2)}%.`);
+                    return;
+                }
+
+                const newProduk = { 
+                    id: id || Date.now(), 
+                    nama_barang: document.getElementById('nama_barang').value, 
+                    gramasi: parseFloat(document.getElementById('gramasi').value), 
+                    pcs_per_dus: parseInt(document.getElementById('pcs_per_dus').value),
+                    lonjor_per_dus: parseFloat(document.getElementById('lonjor_per_dus').value), 
+                    id_plastik: parseInt(document.getElementById('id_plastik').value), 
+                    id_dus: parseInt(document.getElementById('id_dus').value), 
+                    status: document.getElementById('status').value,
+                    komposisi 
+                };
+                if (id) dbProduk[dbProduk.findIndex(p => p.id === id)] = newProduk; else dbProduk.push(newProduk);
+
+            } else if (type.startsWith('bahan')) {
+                const newBahan = { id: id || Date.now(), jenis_bahan: document.getElementById('jenis_bahan').value, ukuran: document.getElementById('ukuran').value, status: document.getElementById('status').value };
+                if (id) dbBahan[dbBahan.findIndex(b => b.id === id)] = newBahan; else dbBahan.push(newBahan);
+
+            } else if (type.startsWith('plastik')) {
+                const newPlastik = { id: id || Date.now(), jenis_plastik: document.getElementById('jenis_plastik').value, satuan: document.getElementById('satuan').value, lonjor_per_kg: parseFloat(document.getElementById('lonjor_per_kg').value), status: document.getElementById('status').value };
+                if (id) dbPlastik[dbPlastik.findIndex(p => p.id === id)] = newPlastik; else dbPlastik.push(newPlastik);
+            } else if (type.startsWith('dus')) {
+                const newDus = { id: id || Date.now(), jenis_dus: document.getElementById('jenis_dus').value, ukuran: document.getElementById('ukuran').value, status: document.getElementById('status').value };
+                if (id) dbDus[dbDus.findIndex(d => d.id === id)] = newDus; else dbDus.push(newDus);
+            } else if (type.startsWith('mesin')) {
+                const newMesin = { 
+                    id: id || Date.now(), 
+                    nama_mesin: document.getElementById('nama_mesin').value, 
+                    kecepatan_produksi: parseInt(document.getElementById('kecepatan_produksi').value), 
+                    afal_mesin: parseFloat(document.getElementById('afal_mesin').value),
+                    jumlah_personil: parseInt(document.getElementById('jumlah_personil').value),
+                    status: document.getElementById('status').value
+                };
+                if (id) dbMesin[dbMesin.findIndex(m => m.id === id)] = newMesin; else dbMesin.push(newMesin);
+            } else if (type.startsWith('rencana')) {
+                const produkId = parseInt(document.getElementById('calc-nama-barang').value);
+                const mesinId = parseInt(document.getElementById('calc-mesin').value);
+                const jumlahProduksiDus = parseInt(document.getElementById('calc-jumlah-produksi').value);
+                const produk = dbProduk.find(p => p.id === produkId);
+                const mesin = dbMesin.find(m => m.id === mesinId);
+                const plastik = dbPlastik.find(p => p.id === produk.id_plastik);
+                const dus = dbDus.find(d => d.id === produk.id_dus);
+                
+                if (!produk || !mesin || !plastik || !dus) { alert("Data terkait tidak lengkap."); return; }
+                
+                const totalBeratGramProduksi = jumlahProduksiDus * produk.pcs_per_dus * produk.gramasi;
+                const jumlahHari = totalBeratGramProduksi / mesin.kecepatan_produksi;
+                const tglMulaiValue = document.getElementById('calc-tgl-mulai').value;
+                const tglMulai = new Date(tglMulaiValue + 'T00:00:00');
+
+                let tglSelesai = new Date(tglMulai);
+                let hariKerjaDibutuhkan = jumlahHari;
+                while(hariKerjaDibutuhkan > 0) {
+                    tglSelesai.setDate(tglSelesai.getDate() + 1);
+                    const currentDateString = tglSelesai.toISOString().split('T')[0];
+                    if (!selectedHolidays.includes(currentDateString)) {
+                        hariKerjaDibutuhkan--;
+                    }
+                }
+                
+                const totalLonjor = jumlahProduksiDus * produk.lonjor_per_dus;
+                const kebutuhanPlastikKg = totalLonjor / plastik.lonjor_per_kg;
+
+                const totalPcs = jumlahProduksiDus * produk.pcs_per_dus;
+                const totalBeratGram = totalPcs * produk.gramasi;
+                const totalBeratGramWithAfal = totalBeratGram * mesin.afal_mesin;
+                const kebutuhanBahan = {};
+                (produk.komposisi || []).forEach(komp => {
+                    const bahanInfo = dbBahan.find(b => b.id === komp.bahanId);
+                    if (bahanInfo) {
+                        kebutuhanBahan[bahanInfo.jenis_bahan] = (totalBeratGramWithAfal * (komp.persentase / 100)) / 1000;
+                    }
+                });
+
+                const newRencanaData = {
+                    noUrut: document.getElementById('calc-no-urut').value, noPo: document.getElementById('calc-no-po').value, bottom: document.getElementById('calc-bottom').value,
+                    jumlahProduksiDus, produk: { id: produk.id, nama_barang: produk.nama_barang },
+                    mesin: { id: mesin.id, nama_mesin: mesin.nama_mesin, jumlah_personil: mesin.jumlah_personil },
+                    plastik: { id: plastik.id, jenis_plastik: plastik.jenis_plastik }, dus: { id: dus.id, jenis_dus: dus.jenis_dus },
+                    totalPcs, jumlahHari, jadwalMulaiISO: tglMulaiValue, jadwalMulai: tglMulai.toLocaleDateString('id-ID'),
+                    jadwalSelesai: tglSelesai.toLocaleDateString('id-ID'), kebutuhanPlastikKg, kebutuhanBahan, holidays: selectedHolidays
+                };
+
+                if (type === 'rencana-edit') {
+                    const index = dbRencana.findIndex(r => r.id === id);
+                    if(index > -1) {
+                       const oldRealisasi = dbRencana[index].realisasiProduksiDus;
+                       dbRencana[index] = { ...newRencanaData, id, realisasiProduksiDus: oldRealisasi };
+                    }
+                } else {
+                     dbRencana.push({ ...newRencanaData, id: Date.now(), realisasiProduksiDus: null });
+                }
+            }
+            saveAllData(); renderAll(); closeModal();
+        });
+
+        document.getElementById('modal-close').addEventListener('click', closeModal);
+        document.getElementById('modal-cancel').addEventListener('click', closeModal);
+        
+        // --- FUNGSI IMPOR/EKSPOR EXCEL ---
+        function downloadExcel(data, filename) {
+            const worksheet = XLSX.utils.json_to_sheet(data);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Data");
+            XLSX.writeFile(workbook, filename);
+        }
+
+        const sanitizeForHeader = (str) => str.replace(/[^a-zA-Z0-9]/g, '_');
+
+        function handleExcelImport(event, type) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            if (!confirm(`PENTING: Aksi ini akan MENGGANTI SEMUA data ${type} yang ada dengan data dari file Excel. Lanjutkan?`)) {
+                event.target.value = ''; // Reset input file
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    const json = XLSX.utils.sheet_to_json(worksheet);
+
+                    if (json.length === 0) { alert('File Excel kosong atau format tidak sesuai.'); return; }
+
+                    if (type === 'produk') {
+                        const activeBahan = dbBahan.filter(b => b.status === 'Aktif').slice(0, 5);
+                        dbProduk = json.map((row, index) => {
+                            const plastik = dbPlastik.find(p => p.jenis_plastik === row.jenis_plastik);
+                            const dus = dbDus.find(d => d.jenis_dus === row.jenis_dus);
+                            const komposisi = [];
+                            activeBahan.forEach(bahan => {
+                                const headerName = `komposisi_%_${sanitizeForHeader(bahan.jenis_bahan)}`;
+                                const persentase = parseFloat(row[headerName]);
+                                if (persentase > 0) {
+                                    komposisi.push({ bahanId: bahan.id, persentase: persentase });
+                                }
+                            });
+                            return { 
+                                id: Date.now() + index, 
+                                nama_barang: row.nama_barang, 
+                                gramasi: parseFloat(row.gramasi), 
+                                pcs_per_dus: parseInt(row.pcs_per_dus),
+                                lonjor_per_dus: parseFloat(row.lonjor_per_dus), 
+                                id_plastik: plastik ? plastik.id : null, 
+                                id_dus: dus ? dus.id : null,
+                                komposisi: komposisi,
+                                status: row.status || 'Aktif'
+                            };
+                        });
+                    } else if (type === 'bahan') {
+                        dbBahan = json.map((row, index) => ({ id: Date.now() + index, jenis_bahan: row.jenis_bahan, ukuran: row.ukuran, status: row.status || 'Aktif' }));
+                    } else if (type === 'plastik') {
+                        dbPlastik = json.map((row, index) => ({ id: Date.now() + index, jenis_plastik: row.jenis_plastik, satuan: row.satuan, lonjor_per_kg: parseFloat(row.lonjor_per_kg), status: row.status || 'Aktif' }));
+                    } else if (type === 'dus') {
+                        dbDus = json.map((row, index) => ({ id: Date.now() + index, jenis_dus: row.jenis_dus, ukuran: row.ukuran, status: row.status || 'Aktif' }));
+                    } else if (type === 'mesin') {
+                        dbMesin = json.map((row, index) => ({ id: Date.now() + index, nama_mesin: row.nama_mesin, kecepatan_produksi: parseInt(row.kecepatan_produksi), afal_mesin: parseFloat(row.afal_mesin), jumlah_personil: parseInt(row.jumlah_personil), status: row.status || 'Aktif' }));
+                    }
+                    
+                    saveAllData(); renderAll(); alert(`Data ${type} berhasil diimpor!`);
+                } catch (error) { console.error("Error importing Excel:", error); alert("Gagal mengimpor file. Pastikan format file dan nama kolom sudah benar."); } 
+                finally { event.target.value = ''; }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // --- Event Listeners for Import/Download ---
+        document.getElementById('btn-import-produk').addEventListener('click', () => document.getElementById('import-produk-file').click());
+        document.getElementById('import-produk-file').addEventListener('change', (e) => handleExcelImport(e, 'produk'));
+        document.getElementById('btn-download-produk').addEventListener('click', () => {
+             const activeBahan = dbBahan.filter(b => b.status === 'Aktif').slice(0, 5);
+             const dataForExport = dbProduk.map(p => {
+                const plastik = dbPlastik.find(pl => pl.id === p.id_plastik);
+                const dus = dbDus.find(d => d.id === p.id_dus);
+                const row = {
+                    nama_barang: p.nama_barang, gramasi: p.gramasi, pcs_per_dus: p.pcs_per_dus,
+                    lonjor_per_dus: p.lonjor_per_dus, jenis_plastik: plastik ? plastik.jenis_plastik : '',
+                    jenis_dus: dus ? dus.jenis_dus : '', status: p.status
+                };
+                activeBahan.forEach(bahan => {
+                    const komp = p.komposisi.find(k => k.bahanId === bahan.id);
+                    const headerName = `komposisi_%_${sanitizeForHeader(bahan.jenis_bahan)}`;
+                    row[headerName] = komp ? komp.persentase : 0;
+                });
+                return row;
+            });
+            downloadExcel(dataForExport, 'daftar_produk.xlsx');
+        });
+        
+        document.getElementById('btn-import-bahan').addEventListener('click', () => document.getElementById('import-bahan-file').click());
+        document.getElementById('import-bahan-file').addEventListener('change', (e) => handleExcelImport(e, 'bahan'));
+        document.getElementById('btn-download-bahan').addEventListener('click', () => downloadExcel(dbBahan.map(({id, ...rest}) => rest), 'daftar_bahan.xlsx'));
+
+        document.getElementById('btn-import-plastik').addEventListener('click', () => document.getElementById('import-plastik-file').click());
+        document.getElementById('import-plastik-file').addEventListener('change', (e) => handleExcelImport(e, 'plastik'));
+        document.getElementById('btn-download-plastik').addEventListener('click', () => downloadExcel(dbPlastik.map(({id, ...rest}) => rest), 'daftar_plastik.xlsx'));
+        
+        document.getElementById('btn-import-dus').addEventListener('click', () => document.getElementById('import-dus-file').click());
+        document.getElementById('import-dus-file').addEventListener('change', (e) => handleExcelImport(e, 'dus'));
+        document.getElementById('btn-download-dus').addEventListener('click', () => downloadExcel(dbDus.map(({id, ...rest}) => rest), 'daftar_dus.xlsx'));
+        
+        document.getElementById('btn-import-mesin').addEventListener('click', () => document.getElementById('import-mesin-file').click());
+        document.getElementById('import-mesin-file').addEventListener('change', (e) => handleExcelImport(e, 'mesin'));
+        document.getElementById('btn-download-mesin').addEventListener('click', () => downloadExcel(dbMesin.map(({id, ...rest}) => rest), 'daftar_mesin.xlsx'));
+
+        document.getElementById('btn-download-rencana').addEventListener('click', () => {
+            const dataForExport = dbRencana.map(r => {
+                const row = {
+                    'No. Urut': r.noUrut, 'Mesin': r.mesin.nama_mesin, 'Jml Personil': r.mesin.jumlah_personil,
+                    'Nama Barang': r.produk.nama_barang, 'No. PO': r.noPo, 'Bottom': r.bottom,
+                    'Jadwal Mulai': r.jadwalMulai, 'Jadwal Selesai': r.jadwalSelesai,
+                    'Hari Produksi': r.jumlahHari.toFixed(1), 'Jml Produksi (Dus)': r.jumlahProduksiDus,
+                    'Realisasi (Dus)': r.realisasiProduksiDus, 'Total Pcs': r.totalPcs,
+                    'Jenis Dus': r.dus.jenis_dus, 'Jenis Plastik': r.plastik.jenis_plastik,
+                    'Kebutuhan Plastik (Kg)': r.kebutuhanPlastikKg.toFixed(2)
+                };
+                dbBahan.forEach(bahan => { row[`Bahan ${bahan.jenis_bahan} (Kg)`] = (r.kebutuhanBahan[bahan.jenis_bahan] || 0).toFixed(2); });
+                return row;
+            });
+            downloadExcel(dataForExport, 'rencana_produksi.xlsx');
+        });
+
+        document.getElementById('btn-download-rekap').addEventListener('click', () => {
+             if (Object.keys(rekapDataCache).length === 0) {
+                alert("Silakan hitung rekapitulasi terlebih dahulu."); return;
+            }
+            const dataForExport = [];
+            dataForExport.push({ Keterangan: 'Total Realisasi (Dus)', Jumlah: rekapDataCache.totalRealisasi });
+            dataForExport.push({ Keterangan: '', Jumlah: '' });
+            dataForExport.push({ Keterangan: 'Rekapitulasi Kebutuhan Dus' });
+            for(const [jenis, jumlah] of Object.entries(rekapDataCache.dusRecap)) { dataForExport.push({ Keterangan: `- ${jenis}`, Jumlah: `${jumlah} Dus` });}
+            dataForExport.push({ Keterangan: '', Jumlah: '' });
+            dataForExport.push({ Keterangan: 'Rekapitulasi Kebutuhan Plastik (Kg)' });
+             for(const [jenis, jumlah] of Object.entries(rekapDataCache.plastikRecap)) { dataForExport.push({ Keterangan: `- ${jenis}`, Jumlah: `${jumlah.toFixed(2)} Kg` }); }
+            dataForExport.push({ Keterangan: '', Jumlah: '' });
+            dataForExport.push({ Keterangan: 'Rekapitulasi Bahan Baku (Kg)' });
+             for(const [jenis, jumlah] of Object.entries(rekapDataCache.bahanRecap)) { dataForExport.push({ Keterangan: `- ${jenis}`, Jumlah: `${jumlah.toFixed(2)} Kg` }); }
+            downloadExcel(dataForExport, `rekapitulasi_${rekapDataCache.startDate}_sd_${rekapDataCache.endDate}.xlsx`);
+        });
+
+        // --- Event listener for realisasi input ---
+        document.getElementById('view-rencana').addEventListener('change', (e) => {
+            if (e.target.classList.contains('realisasi-input')) {
+                const rencanaId = parseInt(e.target.dataset.id);
+                const realisasiValue = e.target.value === '' ? null : parseInt(e.target.value);
+                const rencanaIndex = dbRencana.findIndex(r => r.id === rencanaId);
+                if (rencanaIndex > -1) {
+                    dbRencana[rencanaIndex].realisasiProduksiDus = realisasiValue;
+                    saveAllData();
+                    renderRencanaTable();
+                }
+            }
+        });
+        
+        document.getElementById('btn-calculate-recap').addEventListener('click', () => {
+            const startDateString = document.getElementById('recap-start-date').value;
+            const endDateString = document.getElementById('recap-end-date').value;
+            if (!startDateString || !endDateString) { alert('Silakan pilih rentang tanggal.'); return; }
+            
+            const startDate = new Date(startDateString + 'T00:00:00');
+            const endDate = new Date(endDateString + 'T23:59:59');
+            let totalRealisasi = 0;
+            const dusRecap = {}, plastikRecap = {}, bahanRecap = {};
+            const dusRecapRealisasi = {}, plastikRecapRealisasi = {}, bahanRecapRealisasi = {};
+
+            const filteredRencana = dbRencana.filter(r => {
+                if (!r.jadwalMulaiISO) return false;
+                const itemDate = new Date(r.jadwalMulaiISO + 'T00:00:00');
+                const itemEndDate = new Date(itemDate);
+                itemEndDate.setDate(itemEndDate.getDate() + Math.ceil(r.jumlahHari));
+                return itemDate <= endDate && itemEndDate >= startDate;
+            });
+
+            for (const r of filteredRencana) {
+                 const produk = dbProduk.find(p => p.id === r.produk.id);
+                 const mesin = dbMesin.find(m => m.id === r.mesin.id);
+                 const plastik = dbPlastik.find(p => p.id === produk.id_plastik);
+                 if (!produk || !mesin || !plastik) continue;
+
+                // Calculate Overlap Days
+                const planStartDate = new Date(r.jadwalMulaiISO + 'T00:00:00');
+                const planEndDate = new Date(planStartDate);
+                planEndDate.setDate(planEndDate.getDate() + Math.ceil(r.jumlahHari) - 1);
+                
+                const overlapStart = startDate > planStartDate ? startDate : planStartDate;
+                const overlapEnd = endDate < planEndDate ? endDate : planEndDate;
+                
+                let overlapDays = 0;
+                if(overlapEnd >= overlapStart) {
+                    overlapDays = (overlapEnd.getTime() - overlapStart.getTime()) / (1000 * 3600 * 24) + 1;
+                }
+                
+                if (overlapDays <= 0) continue;
+
+                // --- MODIFIED CALCULATION FOR ESTIMATION/PLAN ---
+                const totalGramPerDus = produk.gramasi * produk.pcs_per_dus;
+                const estimasiDusPerHari = totalGramPerDus > 0 ? mesin.kecepatan_produksi / totalGramPerDus : 0;
+                const estimasiDus = estimasiDusPerHari * overlapDays;
+
+                // Plan Calculation based on new estimation
+                const dusType = r.dus.jenis_dus || 'N/A';
+                dusRecap[dusType] = (dusRecap[dusType] || 0) + estimasiDus;
+
+                const plastikType = r.plastik.jenis_plastik || 'N/A';
+                const estimasiPlastikKg = (estimasiDus * produk.lonjor_per_dus) / plastik.lonjor_per_kg;
+                plastikRecap[plastikType] = (plastikRecap[plastikType] || 0) + estimasiPlastikKg;
+
+                const estimasiPcs = estimasiDus * produk.pcs_per_dus;
+                const estimasiBeratGram = estimasiPcs * produk.gramasi;
+                const estimasiBeratGramWithAfal = estimasiBeratGram * mesin.afal_mesin;
+                (produk.komposisi || []).forEach(komp => {
+                    const bahanInfo = dbBahan.find(b => b.id === komp.bahanId);
+                    if(bahanInfo) {
+                       const bahanName = bahanInfo.jenis_bahan;
+                       const estimasiBahanKg = (estimasiBeratGramWithAfal * (komp.persentase / 100)) / 1000;
+                       bahanRecap[bahanName] = (bahanRecap[bahanName] || 0) + estimasiBahanKg;
+                    }
+                });
+
+                // --- SIMPLIFIED CALCULATION FOR REALIZATION ---
+                if (r.realisasiProduksiDus > 0) {
+                    const realisasiDus = r.realisasiProduksiDus;
+                    totalRealisasi += realisasiDus;
+
+                    dusRecapRealisasi[dusType] = (dusRecapRealisasi[dusType] || 0) + realisasiDus;
+                    
+                    const realisasiPlastikKg = (realisasiDus * produk.lonjor_per_dus) / plastik.lonjor_per_kg;
+                    plastikRecapRealisasi[plastikType] = (plastikRecapRealisasi[plastikType] || 0) + realisasiPlastikKg;
+
+                    const realisasiPcs = realisasiDus * produk.pcs_per_dus;
+                    const realisasiBeratGram = realisasiPcs * produk.gramasi;
+                    const realisasiBeratGramWithAfal = realisasiBeratGram * mesin.afal_mesin;
+
+                    (produk.komposisi || []).forEach(komp => {
+                        const bahanInfo = dbBahan.find(b => b.id === komp.bahanId);
+                        if (bahanInfo) {
+                            const bahanName = bahanInfo.jenis_bahan;
+                            const realisasiBahanKg = (realisasiBeratGramWithAfal * (komp.persentase / 100)) / 1000;
+                            bahanRecapRealisasi[bahanName] = (bahanRecapRealisasi[bahanName] || 0) + realisasiBahanKg;
+                        }
+                    });
+                }
+            }
+            
+            rekapDataCache = { totalRealisasi, dusRecap, plastikRecap, bahanRecap, startDate: startDateString, endDate: endDateString, dusRecapRealisasi, plastikRecapRealisasi, bahanRecapRealisasi };
+
+            const formatKg = (num) => (num || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.getElementById('recap-total-realisasi').textContent = Math.round(totalRealisasi).toLocaleString('id-ID');
+            
+            // Render Plan
+            document.getElementById('recap-dus-breakdown').innerHTML = Object.keys(dusRecap).length === 0 ? '<p class="text-gray-500">Tidak ada data.</p>' : Object.entries(dusRecap).map(([type, total]) => `<div class="flex justify-between"><span>${type}</span><span class="font-bold">${Math.round(total).toLocaleString('id-ID')} Dus</span></div>`).join('');
+            document.getElementById('recap-plastik-breakdown').innerHTML = Object.keys(plastikRecap).length === 0 ? '<p class="text-gray-500">Tidak ada data.</p>' : Object.entries(plastikRecap).map(([type, total]) => `<div class="flex justify-between"><span>${type}</span><span class="font-bold">${formatKg(total)} Kg</span></div>`).join('');
+            document.getElementById('recap-bahan-breakdown').innerHTML = Object.keys(bahanRecap).length === 0 ? '<p class="text-gray-500">Tidak ada data.</p>' : Object.entries(bahanRecap).map(([type, total]) => `<div class="flex justify-between"><span>${type}</span><span class="font-bold">${formatKg(total)} Kg</span></div>`).join('');
+
+            // Render Realisasi
+            document.getElementById('recap-dus-breakdown-realisasi').innerHTML = Object.keys(dusRecapRealisasi).length === 0 ? '<p class="text-gray-500">Tidak ada data.</p>' : Object.entries(dusRecapRealisasi).map(([type, total]) => `<div class="flex justify-between"><span>${type}</span><span class="font-bold">${Math.round(total).toLocaleString('id-ID')} Dus</span></div>`).join('');
+            document.getElementById('recap-plastik-breakdown-realisasi').innerHTML = Object.keys(plastikRecapRealisasi).length === 0 ? '<p class="text-gray-500">Tidak ada data.</p>' : Object.entries(plastikRecapRealisasi).map(([type, total]) => `<div class="flex justify-between"><span>${type}</span><span class="font-bold">${formatKg(total)} Kg</span></div>`).join('');
+            document.getElementById('recap-bahan-breakdown-realisasi').innerHTML = Object.keys(bahanRecapRealisasi).length === 0 ? '<p class="text-gray-500">Tidak ada data.</p>' : Object.entries(bahanRecapRealisasi).map(([type, total]) => `<div class="flex justify-between"><span>${type}</span><span class="font-bold">${formatKg(total)} Kg</span></div>`).join('');
+
+
+            document.getElementById('recap-results').classList.remove('hidden');
+            document.getElementById('btn-download-rekap').classList.remove('hidden');
+            renderRecapChart(rekapDataCache);
+        });
+
+        // --- AUTH LOGIC ---
+        function showLoginScreen() {
+            authContainer.classList.remove('hidden'); authContainer.classList.add('flex');
+            appContainer.classList.add('hidden'); appContainer.classList.remove('flex');
+            loginView.classList.remove('hidden'); createAccountView.classList.add('hidden'); deleteAccountView.classList.add('hidden');
+        }
+        function showAppScreen() {
+            authContainer.classList.add('hidden'); authContainer.classList.remove('flex');
+            appContainer.classList.remove('hidden'); appContainer.classList.add('flex');
+            updateClock(); renderAll(); navigateTo('dashboard');
+        }
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const user = dbUsers.find(u => u.username === username && u.password === password);
+            if(user) { sessionStorage.setItem('loggedIn', 'true'); showAppScreen(); } 
+            else { alert('Username atau password salah!'); }
+        });
+        document.getElementById('logout-btn').addEventListener('click', () => {
+            sessionStorage.removeItem('loggedIn'); showLoginScreen();
+        });
+        document.getElementById('show-create-account').addEventListener('click', (e) => {
+            e.preventDefault();
+            const pin = prompt("Untuk membuat akun baru, masukkan PIN pengaman:");
+            if (pin === '707070') { loginView.classList.add('hidden'); createAccountView.classList.remove('hidden'); } 
+            else { alert("PIN salah. Akses ditolak."); }
+        });
+        document.getElementById('show-delete-account').addEventListener('click', (e) => {
+            e.preventDefault();
+            const pin = prompt("Untuk menghapus akun, masukkan PIN pengaman:");
+            if (pin === '707070') { loginView.classList.add('hidden'); deleteAccountView.classList.remove('hidden'); } 
+            else { alert("PIN salah. Akses ditolak."); }
+        });
+        document.getElementById('back-to-login-1').addEventListener('click', (e) => { e.preventDefault(); showLoginScreen(); });
+        document.getElementById('back-to-login-2').addEventListener('click', (e) => { e.preventDefault(); showLoginScreen(); });
+        document.getElementById('create-account-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('new-username').value;
+            const password = document.getElementById('new-password').value;
+            if(dbUsers.find(u => u.username === username)) { alert('Username sudah ada.'); } 
+            else {
+                dbUsers.push({ username, password }); saveAllData();
+                alert('Akun berhasil dibuat!'); e.target.reset(); showLoginScreen();
+            }
+        });
+        document.getElementById('delete-account-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const usernameToDelete = document.getElementById('delete-username').value;
+            const userIndex = dbUsers.findIndex(u => u.username === usernameToDelete);
+            if (userIndex > -1) {
+                if(confirm(`Yakin ingin menghapus akun "${usernameToDelete}"?`)) {
+                    dbUsers.splice(userIndex, 1); saveAllData();
+                    alert('Akun berhasil dihapus.'); e.target.reset(); showLoginScreen();
+                }
+            } else { alert('Username tidak ditemukan.'); }
+        });
+
+        // --- DASHBOARD CARD LISTENERS ---
+        document.getElementById('dashboard-card-produk').addEventListener('click', () => {
+            openModal('info-list', { title: 'Daftar Produk', db: dbProduk, key: 'nama_barang' });
+        });
+
+        document.getElementById('dashboard-card-bahan').addEventListener('click', () => {
+            openModal('info-list', { title: 'Daftar Bahan Baku', db: dbBahan, key: 'jenis_bahan', subKey: 'ukuran' });
+        });
+
+        document.getElementById('dashboard-card-plastik').addEventListener('click', () => {
+            openModal('info-list', { title: 'Daftar Jenis Plastik', db: dbPlastik, key: 'jenis_plastik', subKey: 'satuan' });
+        });
+
+        document.getElementById('dashboard-card-dus').addEventListener('click', () => {
+            openModal('info-list', { title: 'Daftar Jenis Dus', db: dbDus, key: 'jenis_dus', subKey: 'ukuran' });
+        });
+
+        document.getElementById('dashboard-card-mesin').addEventListener('click', () => {
+            openModal('info-list', { title: 'Daftar Mesin', db: dbMesin, key: 'nama_mesin' });
+        });
+
+
+        // --- THEME SWITCHER ---
+        function setTheme(theme) {
+            if (theme === 'light') {
+                document.body.classList.add('light-mode');
+                sunIcon.classList.add('hidden');
+                moonIcon.classList.remove('hidden');
+                localStorage.setItem('theme', 'light');
+            } else {
+                document.body.classList.remove('light-mode');
+                sunIcon.classList.remove('hidden');
+                moonIcon.classList.add('hidden');
+                localStorage.setItem('theme', 'dark');
+            }
+            // Re-render charts with new colors
+            if (!views.dashboard.classList.contains('hidden')) {
+                renderMachineWorkloadChart();
+            }
+            if (!views.bahan.classList.contains('hidden')) {
+                renderMaterialUsageChart();
+            }
+            if (!document.getElementById('recap-results').classList.contains('hidden')) {
+                renderRecapChart(rekapDataCache);
+            }
+        }
+
+        themeToggle.addEventListener('click', () => {
+            const currentTheme = localStorage.getItem('theme') || 'dark';
+            setTheme(currentTheme === 'dark' ? 'light' : 'dark');
+        });
+
+        // --- INITIAL LOAD ---
+        document.addEventListener('DOMContentLoaded', () => { 
+            loadData();
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            setTheme(savedTheme);
+            if (sessionStorage.getItem('loggedIn') === 'true') { showAppScreen(); } 
+            else { showLoginScreen(); }
+        });
+
+        // --- CALENDAR LOGIC ---
+        const machineColors = ['#2563eb', '#16a34a', '#f97316', '#db2777', '#9333ea', '#f59e0b', '#dc2626', '#4f46e5'];
+        function getColorForMachine(machineId) {
+            if (!machineId) return '#6b7280'; // Default gray
+            return machineColors[machineId % machineColors.length];
+        }
+
+        function renderCalendar() {
+            const calendarContainer = document.getElementById('calendar-container');
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+
+            const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+            
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            let legendHTML = '<div class="flex flex-wrap gap-x-4 gap-y-2 mb-4 text-xs">';
+            const machinesInMonth = new Set();
+            dbRencana.forEach(plan => {
+                const planStart = new Date(plan.jadwalMulaiISO + 'T00:00:00');
+                if (planStart.getFullYear() === year && planStart.getMonth() === month) {
+                    machinesInMonth.add(plan.mesin.id);
+                }
+            });
+
+            if (machinesInMonth.size > 0) {
+                 machinesInMonth.forEach(machineId => {
+                    const machine = dbMesin.find(m => m.id === machineId);
+                    if (machine) {
+                        const color = getColorForMachine(machineId);
+                        legendHTML += `<div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full" style="background-color: ${color}"></span><span>${machine.nama_mesin}</span></div>`;
+                    }
+                });
+            } else {
+                legendHTML += '<span class="text-gray-500">Tidak ada jadwal di bulan ini.</span>';
+            }
+            legendHTML += '</div>';
+
+
+            let calendarHTML = `
+                ${legendHTML}
+                <div class="flex justify-between items-center mb-4">
+                    <button id="prev-month" class="btn-secondary p-2 rounded-md"><i data-lucide="chevron-left"></i></button>
+                    <h3 class="text-xl font-semibold">${monthNames[month]} ${year}</h3>
+                    <button id="next-month" class="btn-secondary p-2 rounded-md"><i data-lucide="chevron-right"></i></button>
+                </div>
+                <div class="grid grid-cols-7 gap-2 text-center text-xs text-gray-400 mb-2">
+                    <div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
+                </div>
+                <div class="grid grid-cols-7 gap-2 text-center">
+            `;
+
+            // Blank days
+            for (let i = 0; i < firstDay; i++) {
+                calendarHTML += `<div></div>`;
+            }
+
+            const today = new Date();
+            // Date cells
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayDate = new Date(year, month, day);
+                const isToday = today.getDate() === day && today.getMonth() === month && today.getFullYear() === year;
+                let dayEvents = '';
+                dbRencana.forEach(plan => {
+                    const planStart = new Date(plan.jadwalMulaiISO + 'T00:00:00');
+                    const planEnd = new Date(planStart);
+                    planEnd.setDate(planEnd.getDate() + Math.ceil(plan.jumlahHari) - 1);
+
+                    if (dayDate >= planStart && dayDate <= planEnd) {
+                        const color = getColorForMachine(plan.mesin.id);
+                        
+                        let eventClass = 'calendar-event';
+                        let checkmarkHTML = '';
+
+                        if (plan.realisasiProduksiDus > 0 && plan.jumlahHari > 0) {
+                            const produksiPerHari = plan.jumlahProduksiDus / plan.jumlahHari;
+                            const hariKeProduksi = ((dayDate.getTime() - planStart.getTime()) / (1000 * 3600 * 24)) + 1;
+                            const targetKumulatif = produksiPerHari * hariKeProduksi;
+
+                            if (plan.realisasiProduksiDus >= targetKumulatif) {
+                                eventClass += ' calendar-event-completed';
+                                checkmarkHTML = `<i data-lucide="check-circle-2" class="checklist-icon"></i>`;
+                            }
+                        }
+                        
+                        dayEvents += `<div class="${eventClass}" style="background-color: ${color}" title="${plan.produk.nama_barang} | Mesin: ${plan.mesin.nama_mesin}">
+                                        <span class="truncate">${plan.produk.nama_barang}</span>
+                                        ${checkmarkHTML}
+                                      </div>`;
+                    }
+                });
+                calendarHTML += `<div class="p-1 border border-solid border-[var(--border-color)] h-24 overflow-y-auto"><span class="${isToday ? 'calendar-today' : ''} w-6 h-6 flex items-center justify-center">${day}</span>${dayEvents}</div>`;
+            }
+
+            calendarHTML += `</div>`;
+            calendarContainer.innerHTML = calendarHTML;
+            lucide.createIcons();
+
+            document.getElementById('prev-month').addEventListener('click', () => {
+                currentDate.setMonth(currentDate.getMonth() - 1);
+                renderCalendar();
+            });
+            document.getElementById('next-month').addEventListener('click', () => {
+                currentDate.setMonth(currentDate.getMonth() + 1);
+                renderCalendar();
+            });
+        }
+
+        // --- DRAG AND DROP LOGIC for ALL Tables ---
+        function addRowDragAndDropListeners() {
+             document.querySelectorAll('tbody[data-type]').forEach(tbody => {
+                const rows = tbody.querySelectorAll('tr[draggable="true"]');
+                rows.forEach(row => {
+                    row.addEventListener('dragstart', handleDragStart);
+                    row.addEventListener('dragover', handleDragOver);
+                    row.addEventListener('dragleave', handleDragLeave);
+                    row.addEventListener('drop', handleDrop);
+                    row.addEventListener('dragend', handleDragEnd);
+                });
+            });
+        }
+        
+        function handleDragStart(e) {
+            draggedItem = e.target.closest('tr');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/html', draggedItem.innerHTML);
+            setTimeout(() => {
+                draggedItem.classList.add('dragging');
+            }, 0);
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            const targetRow = e.target.closest('tr');
+            if (targetRow && targetRow !== draggedItem) {
+                 targetRow.classList.add('drag-over');
+            }
+        }
+        
+        function handleDragLeave(e) {
+            const targetRow = e.target.closest('tr');
+            if (targetRow) {
+                targetRow.classList.remove('drag-over');
+            }
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            const targetRow = e.target.closest('tr');
+             if (targetRow && targetRow !== draggedItem) {
+                const tableBody = targetRow.parentNode;
+                const dataType = tableBody.dataset.type;
+                if (!dataType) return;
+
+                const draggedId = parseInt(draggedItem.dataset.id);
+                const targetId = parseInt(targetRow.dataset.id);
+
+                let db, renderFunc;
+
+                switch (dataType) {
+                    case 'rencana': db = dbRencana; renderFunc = renderRencanaTable; break;
+                    case 'produk': db = dbProduk; renderFunc = renderProdukTable; break;
+                    case 'bahan': db = dbBahan; renderFunc = renderBahanTable; break;
+                    case 'plastik': db = dbPlastik; renderFunc = renderPlastikTable; break;
+                    case 'dus': db = dbDus; renderFunc = renderDusTable; break;
+                    case 'mesin': db = dbMesin; renderFunc = renderMesinTable; break;
+                    default: return;
+                }
+
+                const draggedIndex = db.findIndex(item => item.id === draggedId);
+                const targetIndex = db.findIndex(item => item.id === targetId);
+
+                if(draggedIndex === -1 || targetIndex === -1) return;
+
+                const [removed] = db.splice(draggedIndex, 1);
+                db.splice(targetIndex, 0, removed);
+
+                saveAllData();
+                renderFunc();
+            }
+        }
+
+        function handleDragEnd(e) {
+            const rows = document.querySelectorAll('tbody[data-type] tr');
+            rows.forEach(row => {
+                row.classList.remove('dragging');
+                row.classList.remove('drag-over');
+            });
+        }
+
+        function addColumnDragAndDropListeners() {
+            const headers = document.querySelectorAll('#rencana-table-header-row th');
+            headers.forEach(header => {
+                header.addEventListener('dragstart', e => {
+                    draggedColumn = e.target;
+                    e.target.classList.add('dragging');
+                });
+                header.addEventListener('dragover', e => {
+                    e.preventDefault();
+                    const target = e.target;
+                    if (target.tagName === 'TH' && target !== draggedColumn) {
+                         const rect = target.getBoundingClientRect();
+                         const next = (e.clientX - rect.left) / rect.width > 0.5;
+                         const parent = target.parentNode;
+                         if (next) {
+                             parent.insertBefore(draggedColumn, target.nextElementSibling);
+                         } else {
+                             parent.insertBefore(draggedColumn, target);
+                         }
+                    }
+                });
+                header.addEventListener('dragend', e => {
+                    e.target.classList.remove('dragging');
+                    const newHeaderOrder = [...document.querySelectorAll('#rencana-table-header-row th')].map(th => th.dataset.key);
+                    columnOrder = newHeaderOrder;
+                    saveAllData();
+                    renderRencanaTable(); // Re-render to apply new column order to all rows
+                });
+            });
+        }
+        
+        // --- VISUALIZATION FUNCTIONS ---
+
+        function renderOngoingProduction() {
+            const panel = document.getElementById('ongoing-production-panel');
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const ongoingPlans = dbRencana.filter(plan => {
+                const planStart = new Date(plan.jadwalMulaiISO + 'T00:00:00');
+                const planEnd = new Date(planStart);
+                planEnd.setDate(planEnd.getDate() + Math.ceil(plan.jumlahHari) - 1);
+                return today >= planStart && today <= planEnd;
+            });
+
+            if (ongoingPlans.length === 0) {
+                panel.innerHTML = `<p class="text-sm">Tidak ada produksi yang berjalan hari ini.</p>`;
+                return;
+            }
+
+            panel.innerHTML = ongoingPlans.map(plan => {
+                const progress = Math.min(((plan.realisasiProduksiDus || 0) / plan.jumlahProduksiDus) * 100, 100);
+                return `
+                    <div>
+                        <div class="flex justify-between items-center text-sm mb-1">
+                            <span class="font-semibold truncate">${plan.produk.nama_barang}</span>
+                            <span class="text-gray-400">${(plan.realisasiProduksiDus || 0).toLocaleString()}/${plan.jumlahProduksiDus.toLocaleString()} Dus</span>
+                        </div>
+                        <div class="progress-bar h-2 w-full">
+                            <div class="progress-bar-inner" style="width: ${progress}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function renderMachineWorkloadChart() {
+            const ctx = document.getElementById('machine-workload-chart').getContext('2d');
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const isLightMode = document.body.classList.contains('light-mode');
+            const textColor = isLightMode ? '#24292e' : '#c9d1d9';
+            const gridColor = isLightMode ? '#e1e4e8' : '#30363d';
+
+            const machineUsage = {};
+            dbMesin.filter(m => m.status === 'Aktif').forEach(m => machineUsage[m.nama_mesin] = 0);
+
+            dbRencana.forEach(plan => {
+                const planStart = new Date(plan.jadwalMulaiISO + 'T00:00:00');
+                if (planStart.getFullYear() === year && planStart.getMonth() === month) {
+                    if (machineUsage[plan.mesin.nama_mesin] !== undefined) {
+                        machineUsage[plan.mesin.nama_mesin] += plan.jumlahHari;
+                    }
+                }
+            });
+
+            const labels = Object.keys(machineUsage);
+            const data = labels.map(label => {
+                const usage = (machineUsage[label] / daysInMonth) * 100;
+                return Math.min(usage, 100); // Cap at 100%
+            });
+
+            if (machineWorkloadChart) {
+                machineWorkloadChart.destroy();
+            }
+
+            machineWorkloadChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Utilisasi (%)',
+                        data: data,
+                        backgroundColor: labels.map((_, i) => machineColors[i % machineColors.length]),
+                        borderColor: labels.map((_, i) => machineColors[i % machineColors.length]),
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    scales: {
+                        x: { beginAtZero: true, max: 100, ticks: { color: textColor }, grid: { color: gridColor } },
+                        y: { ticks: { color: textColor }, grid: { color: gridColor } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+        
+        function renderRecapChart(rekapData) {
+            const ctx = document.getElementById('recap-chart').getContext('2d');
+            const isLightMode = document.body.classList.contains('light-mode');
+            const textColor = isLightMode ? '#24292e' : '#c9d1d9';
+            const gridColor = isLightMode ? '#e1e4e8' : '#30363d';
+
+            const totalPlanDus = Object.values(rekapData.dusRecap).reduce((a, b) => a + b, 0);
+            const totalPlanPlastik = Object.values(rekapData.plastikRecap).reduce((a, b) => a + b, 0);
+            const totalPlanBahan = Object.values(rekapData.bahanRecap).reduce((a, b) => a + b, 0);
+            
+            const totalRealisasiDus = Object.values(rekapData.dusRecapRealisasi).reduce((a, b) => a + b, 0);
+            const totalRealisasiPlastik = Object.values(rekapData.plastikRecapRealisasi).reduce((a, b) => a + b, 0);
+            const totalRealisasiBahan = Object.values(rekapData.bahanRecapRealisasi).reduce((a, b) => a + b, 0);
+            
+            if(recapChart) { recapChart.destroy(); }
+
+            recapChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Dus (unit)', 'Plastik (Kg)', 'Bahan Baku (Kg)'],
+                    datasets: [
+                        {
+                            label: 'Rencana Kebutuhan',
+                            data: [totalPlanDus, totalPlanPlastik, totalPlanBahan],
+                            backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                            borderColor: 'rgba(54, 162, 235, 1)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'Realisasi Penggunaan',
+                            data: [totalRealisasiDus, totalRealisasiPlastik, totalRealisasiBahan],
+                            backgroundColor: 'rgba(75, 192, 192, 0.5)',
+                            borderColor: 'rgba(75, 192, 192, 1)',
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                     scales: {
+                        y: { beginAtZero: true, ticks: { color: textColor }, grid: { color: gridColor } },
+                        x: { ticks: { color: textColor }, grid: { color: gridColor } }
+                    },
+                    plugins: { legend: { labels: { color: textColor } } }
+                }
+            });
+        }
+        
+        function renderMaterialUsageChart() {
+            const ctx = document.getElementById('material-usage-chart').getContext('2d');
+            const isLightMode = document.body.classList.contains('light-mode');
+            const textColor = isLightMode ? '#24292e' : '#c9d1d9';
+            
+            const materialUsage = {};
+            dbRencana.forEach(plan => {
+                for (const [material, amount] of Object.entries(plan.kebutuhanBahan)) {
+                    materialUsage[material] = (materialUsage[material] || 0) + amount;
+                }
+            });
+            
+            const labels = Object.keys(materialUsage);
+            const data = Object.values(materialUsage);
+            
+            if (materialUsageChart) { materialUsageChart.destroy(); }
+            
+            materialUsageChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Penggunaan (Kg)',
+                        data: data,
+                        backgroundColor: machineColors,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { color: textColor }
+                        }
+                    }
+                }
+            });
+        }
+
+
+    </script>
+</body>
+</html>
+
